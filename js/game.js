@@ -1,27 +1,28 @@
 'use strict';
 /* ================= 저장 데이터 ================= */
 const SAVE_KEY = 'turtle-save-v1';
-const RENAME_COST = 10000, GAUGE_PER_PELLET = 2.5, MAX_PELLET = 25, PARTY_SEC = 15, AD_SEC = 5;
+const RENAME_COST = 10000, GAUGE_PER_PELLET = 2.5, MAX_PELLET = 25, PARTY_SEC = 15, MAX_MARK = 5, AD_SEC = 5;
 function freshState() {
   const nav = (navigator.language || 'ko').slice(0, 2);
   return {
     name: '', gold: 0, lv: 1, together: 0, lastTs: Date.now(),
     sat: 80, starve: 0, nextWr: 24, wr: 0, care: true, fierce: 0, happy: 70, water: 100, gauge: 0,
     ver: 3, age: 0, born: Date.now(), bonusH: 0, acct: null, rev: 0, giftSeq: 0, poops: [], nextPoop: 6.5, owned: {}, worms: 0, dolls: [], hat: null, glasses: null, aura: null, boostUntil: 0,
-    set: { lang: I18N[nav] ? nav : 'ko', bgm: true, sfx: true, bgmVol: 0.6, sfxVol: 0.8, drop: 0 }
+    set: { lang: I18N[nav] ? nav : 'ko', bgm: true, sfx: true, bgmVol: 0.6, sfxVol: 0.8 }
   };
 }
 let S = freshState(), noSave = false;
 function hydrate(raw) { // 저장된 기록을 현재 형식으로 읽는다
   const base = freshState(); if (!raw || typeof raw !== 'object') return base; raw = Object.assign({}, raw);
   if (raw.ver !== 3) Object.assign(raw, { ver: 3, lv: 1, age: 0 }); /* 레벨 체계가 바뀐 이전 저장은 레벨만 1부터 */ if (!raw.born) raw.born = Date.now() - (raw.age || 0) * 3600000;
-  const s = Object.assign(base, raw, { set: Object.assign(base.set, raw.set) }); s.poops.forEach(p => { p.a = p.y; }); return s;
+  const s = Object.assign(base, raw, { set: Object.assign(base.set, raw.set) }); s.poops.forEach(p => { p.a = p.y; });
+  // 바뀐 아이템 : 이전 것을 가지고 있으면 새 것으로 이어 준다
+  s.owned = Object.assign({}, s.owned); [['hat', 'hairbow', 'plum'], ['hat', 'earring', 'aviator'], ['aura', 'heart', 'school'], ['aura', 'rainbow', 'plankton']].forEach(m => { if (s.owned[m[0] + ':' + m[1]]) { s.owned[m[0] + ':' + m[2]] = true; delete s.owned[m[0] + ':' + m[1]]; } if (s[m[0]] === m[1]) s[m[0]] = m[2]; }); return s;
 }
 try { S = hydrate(JSON.parse(localStorage.getItem(SAVE_KEY))); } catch (e) { /* 저장값이 손상되면 새로 시작 */ }
 function save() { if (noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 저장 불가 환경 */ } }
 curLang = S.set.lang;
 
-const DEV = /^(localhost|127\.0\.0\.1|)$/.test(location.hostname); // 테스트 패널은 내 컴퓨터와 관리자에게만 보인다
 const $ = id => document.getElementById(id);
 const fmt = n => Math.floor(n).toLocaleString('en-US');
 /* ================= 성장 : Lv.1 은 완전히 자란 크기의 9%, Lv.999 에서 100% ================= */
@@ -169,11 +170,20 @@ function updateTurtle(dt) {
   const head = trail[0], mv = Math.hypot(T.x - head.x, T.y - head.y); if (mv > 1 + 2 * T.z) { trail.unshift({ x: T.x, y: T.y }); trail.length = Math.min(trail.length, 260); T.dist += mv; }
   if (Math.random() < dt * 0.22 && T.y > SURF + 30) { part('bubble', m[0], m[1] - 3, rand(-4, 4), -32, 5, rand(1.6, 3.4) * near1(0.45)); }
   const aura = S.aura, az = near1(0.45);
-  while (T.dist > 9) { T.dist -= 9; const p = bodyPt(rand(-62, 45), rand(-18, 26)); if (aura === 'gold') { part('spark', p[0], p[1], rand(-7, 7), rand(14, 32), 2, rand(2, 5) * az, pick(['#f0d08a', '#fbe9bd', '#dcae55'])); part('dust', p[0] + rand(-9, 9), p[1], rand(-5, 5), rand(12, 30), 1.8, rand(0.8, 1.8), '#ffe37a'); } if (aura === 'heart') part('heart', p[0], p[1], rand(-5, 5), rand(-16, -5), 1.7, rand(0.7, 1.35) * az, pick(['#ff7ba4', '#ffa6c2', '#ff5b8c'])); }
+  while (T.dist > 9) { T.dist -= 9; const p = bodyPt(rand(-62, 45), rand(-18, 26)); if (aura === 'gold') { part('spark', p[0], p[1], rand(-7, 7), rand(14, 32), 2, rand(2, 5) * az, pick(['#f0d08a', '#fbe9bd', '#dcae55'])); part('dust', p[0] + rand(-9, 9), p[1], rand(-5, 5), rand(12, 30), 1.8, rand(0.8, 1.8), '#ffe37a'); } }
 }
+/* 몸 돌리기 : 거북이처럼 정면을 지날 때 조금 빨라진다 */
+function turnTo(v, to, step) { if (v === to) return v; const n = v + Math.sign(to - v) * step * (0.7 + 0.5 * (1 - Math.abs(v))); return to > 0 ? Math.min(1, n) : Math.max(-1, n); }
 function bloom(x, y, k) { // 터치한 자리에서 피어나 스러지는 물방울
-  rip.push({ x, y, r: 2, life: 1 }, { x, y, r: -12, life: 1 }); const n = Math.round(30 * k);
-  for (let i = 0; i < n; i++) { const g = i * 2.39996 + rand(-0.3, 0.3), d = Math.sqrt((i + 0.6) / n); if (parts.length < 260) parts.push({ k: 'tb', x, y, x0: x, y0: y, g, d: d * 50, vx: 0, vy: 0, life: rand(1.15, 1.6) + (1 - d) * 0.9, max: 0, s: lerp(8, 1.5, Math.pow(d, 0.7)) * rand(0.6, 1.1), r: rand(0, 6), col: '', w: rand(-0.25, 0.25) }); const q = parts[parts.length - 1]; q.max = q.life; }
+  rip.push({ x, y, r: 3, life: 0.6 }); const n = Math.round(17 * k);
+  for (let i = 0; i < n; i++) { const g = rand(0, TAU), v = rand(15, 130) * Math.sqrt(k), s = Math.pow(Math.random(), 2.2) * 7 + 1.3; air(x + Math.cos(g) * 4, y + Math.sin(g) * 4, Math.cos(g) * v, Math.sin(g) * v * 0.75, rand(1.1, 2.2) + s * 0.09, s); }
+}
+/* 공기방울 하나. 물살에 밀리다 느려지고, 클수록 빨리 떠오르며 눌린 모양으로 흔들린다 */
+function air(x, y, vx, vy, life, s) { part('bubble', x, y, vx, vy, life, s); const p = parts[parts.length - 1]; if (p && p.k === 'bubble') p.v = s > 4.2 ? pick([3, 4, 5, 6, 0, 1]) : s > 2.4 ? pick([0, 1, 2, 3]) : 7; }
+/* 물갈이 : 모래 바닥 몇 군데에서 공기가 새어 나와 줄지어 올라간다 */
+let vents = [];
+function updateVents(dt) {
+  vents.forEach(v => { if (v.wait > 0) { v.wait -= dt; return; } v.left -= dt; v.t -= dt; if (v.t <= 0) { v.t = rand(0.03, 0.13) * (1 + Math.max(0, 1 - v.left)); const big = Math.random() < 0.12; air(v.x + rand(-5, 5), v.y, rand(-9, 9), -20, 9, big ? rand(4.5, 7.5) : rand(0.9, 3.2)); } }); vents = vents.filter(v => v.left > 0);
 }
 function splash(x, n) { for (let i = 0; i < n; i++) part('drop', x + rand(-22, 22), SURF - 2, rand(-50, 50), rand(-130, -50), 0.9, rand(1.4, 3)); rip.push({ x, y: SURF + 4, r: 4, life: 1, flat: true }); Sound.play('bubble'); }
 
@@ -185,11 +195,15 @@ function eatFood(f, isWorm) {
 function eatShrimp(s) { s.dead = true; party.q = party.q.filter(a => a !== s); party.s = party.s.filter(a => a !== s); party.n++; chompAt(s.x, s.y, '#ff9a78', 10); T.happyT = 0.9; Sound.play('shrimp'); mood(1); fed(6); hearts(2); }
 
 /* ================= 특식 파티 ================= */
-function newShrimp() { const side = Math.random() < 0.5; return { x: side ? -25 : W + 25, y: rand(345, 625), vx: (side ? 1 : -1) * rand(38, 72), vy: 0, f: side ? 1 : -1, t: rand(1, 3), s: rand(1.15, 1.45), p: rand(0, 9), caught: 0, mark: false }; }
+function newShrimp() { const side = Math.random() < 0.5; return { x: side ? -25 : W + 25, y: rand(345, 625), vx: (side ? 1 : -1) * rand(130, 210), vy: 0, f: side ? 1 : -1, t: rand(0.5, 1.4), s: rand(1.15, 1.45), p: rand(0, 9), caught: 0, mark: false }; }
 function startParty() { if (S.gauge >= 100) S.gauge = 0; party = { left: PARTY_SEC, s: [], q: [], n: 0 }; for (let i = 0; i < 8; i++) { const s = newShrimp(); s.x = rand(40, 410); party.s.push(s); } pellets = []; T.goal = null; T.hideT = 0; wake(); $('partyBar').hidden = false; save(); }
 function updateParty(dt) {
   party.left -= dt; $('partyT').textContent = Math.max(0, Math.ceil(party.left));
-  party.s.forEach(s => { s.t -= dt; if (s.t < 0) { s.t = rand(0.9, 2.8); s.vx = (Math.random() < 0.3 ? -1 : 1) * s.f * rand(36, 88); s.vy = rand(-34, 34); } const k = s.mark ? 0.12 : 1; if (s.x < 26) s.vx = Math.abs(s.vx); if (s.x > W - 26) s.vx = -Math.abs(s.vx); if (s.y < 335) s.vy = Math.abs(s.vy); if (s.y > 632) s.vy = -Math.abs(s.vy); s.f = Math.sign(s.vx) || 1; s.fv = lerp(s.fv === undefined ? s.f : s.fv, s.f, 1 - Math.exp(-dt * 6)); s.x += s.vx * k * dt; s.y += (s.vy + Math.sin(time * 3 + s.p) * 13) * k * dt; });
+  party.s.forEach(s => { // 재빠르게 헤엄치다 가끔 꼬리를 튕겨 확 치고 나간다
+    s.t -= dt; if (s.t < 0) { s.t = rand(0.5, 1.5); const dart = Math.random() < 0.35; s.vx = (Math.random() < 0.32 ? -1 : 1) * s.f * (dart ? rand(230, 300) : rand(110, 190)); s.vy = rand(-90, 90); if (dart) s.t *= 0.6; }
+    if (s.x < 30) s.vx = Math.abs(s.vx); if (s.x > W - 30) s.vx = -Math.abs(s.vx); if (s.y < 340) s.vy = Math.abs(s.vy); if (s.y > 628) s.vy = -Math.abs(s.vy);
+    const k = s.mark ? 0.14 : 1, e = 1 - Math.exp(-dt * 5); s.sx = lerp(s.sx === undefined ? s.vx : s.sx, s.vx * k, e); s.sy = lerp(s.sy || 0, s.vy * k, e); if (Math.abs(s.sx) > 6) s.f = Math.sign(s.sx); s.fv = turnTo(s.fv === undefined ? s.f : s.fv, s.f, dt * 4.5); s.x += s.sx * dt; s.y += (s.sy + Math.sin(time * 5 + s.p) * 16 * k) * dt;
+  });
   while (party.s.length < 8) party.s.push(newShrimp());
   if (party.left <= 0) {
     party = null; $('partyBar').hidden = true; S.fierce = 0; S.wr = 0; fed(100); mood(35); T.happyT = 4; wake(); hearts(16); Sound.play('level'); toast(tr('partyDone')); save();
@@ -201,7 +215,7 @@ let scale = 1, feeding = null;
 const toLocal = e => { const r = $('stage').getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; };
 $('cv').addEventListener('pointerdown', e => {
   if (!playing) return; e.preventDefault(); $('testBox').hidden = true; const { x, y } = toLocal(e), fierce = isFierce();
-  if (party) { const s = party.s.filter(a => !a.mark).map(a => ({ a, d: Math.hypot(a.x - x, a.y - y) })).sort((a, b) => a.d - b.d)[0]; if (s && s.d < 42) { s.a.mark = true; party.q.push(s.a); bloom(s.a.x, s.a.y, 0.5); Sound.play('tap'); return; } }
+  if (party) { const s = party.s.filter(a => !a.mark).map(a => ({ a, d: Math.hypot(a.x - x, a.y - y) })).sort((a, b) => a.d - b.d)[0]; if (s && s.d < 46) { if (party.q.length >= MAX_MARK) { const o = party.q.shift(); o.mark = false; o.caught = 0; } s.a.mark = true; party.q.push(s.a); bloom(s.a.x, s.a.y, 0.5); Sound.play('tap'); return; } }
   const poop = S.poops.find(p => Math.hypot(p.x - x, p.a - 4 - y) < 27);
   if (poop) { S.poops.splice(S.poops.indexOf(poop), 1); S.water = Math.min(100, S.water + 8); mood(5); T.happyT = 2; wake(); hearts(5); for (let i = 0; i < 9; i++) part(i % 2 ? 'spark' : 'bubble', poop.x + rand(-9, 9), poop.a - 5, rand(-45, 45), rand(-70, -15), 0.9, rand(3, 6), '#e8f6d8'); Sound.play('clean'); save(); return; }
   const dx = (x - T.x) * Math.sign(T.flip || 1), dy = y - T.y;
@@ -284,7 +298,7 @@ function iconCanvas(cat, id, px) { const v = makeCanvas(px * 2, px * 2), c = v.g
 function renderShop(b) {
   b.className = 'shop'; const gold = el('span', 'gold mgold', `${coin}<b>${fmt(S.gold)}</b>`); $('mTitle').append('  ', gold); gold.style.marginLeft = '8px';
   const fit = el('canvas'); fit.id = 'fit'; const tabs = el('div'); tabs.id = 'tabs'; const grid = el('div'); grid.id = 'grid'; b.append(fit, tabs, grid);
-  const rep = { treat: 'mealworm', doll: 'duck', hat: 'crown', glasses: 'shades', aura: 'heart' };
+  const rep = { treat: 'mealworm', doll: 'duck', hat: 'crown', glasses: 'shades', aura: 'school' };
   SHOP.forEach(s => { const t = el('button', s.cat === shopCat ? 'on' : ''); t.setAttribute('aria-label', s.cat); t.append(iconCanvas(s.cat, rep[s.cat], 42)); t.onclick = () => { shopCat = s.cat; tryOn = null; Sound.play('tap'); [...tabs.children].forEach(x => x.classList.toggle('on', x === t)); fill(); grid.scrollTop = 0; }; tabs.append(t); });
   function fill() {
     grid.replaceChildren();
@@ -318,28 +332,30 @@ function updateAd(dt) { ad.left -= dt; $('adN').textContent = Math.max(1, Math.c
 /* ---------- 버튼 ---------- */
 document.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
   const a = b.dataset.a; if (a === 'feed') return; if (a === 'close') { Sound.play('tap'); closeModal(); return; }
-  if (a === 'clean') { if (S.water > 97) { toast(tr('waterOk')); Sound.play('no'); return; } S.water = 100; Scene.env.flow = 1; T.happyT = 1.5; wake(); for (let i = 0; i < 60; i++) part('bubble', rand(-60, W), rand(SURF + 30, 680), rand(60, 170), rand(-45, 5), rand(1, 2.4), rand(2, 6)); Sound.play('flush'); toast(tr('cleaned')); save(); return; }
+  if (a === 'clean') { if (S.water > 97) { toast(tr('waterOk')); Sound.play('no'); return; } S.water = 100; Scene.env.flow = 1; T.happyT = 1.5; wake(); for (let i = 0; i < 6; i++) vents.push({ x: 40 + i * 74 + rand(-22, 22), y: rand(652, 680), wait: rand(0, 1.3), left: rand(1.6, 2.8), t: 0 }); Sound.play('flush'); toast(tr('cleaned')); save(); return; }
   if (a === 'worm') { if (S.worms <= 0) return; S.worms--; worms.push({ x: rand(120, 300), y: SURF + 4, v: 24, p: rand(0, 9) }); splash(worms[worms.length - 1].x, 5); wake(); hud(); save(); return; }
   Sound.play('tap'); openModal(a);
 }));
 $('veil').addEventListener('pointerdown', e => { if (e.target === $('veil')) closeModal(); });
+/* 테스트 패널은 관리자 화면의 '테스트 해보기'로 들어왔을 때만 보인다. 나가면 바꿔 둔 낮밤·날씨도 되돌린다 */
+function setTest(on) { $('bTest').hidden = !on; $('testBox').hidden = true; if (!on) { forceNight = forceWeather = null; weatherLabel(); } }
 $('bTest').onclick = () => { $('testBox').hidden = !$('testBox').hidden; };
 let resetArm = 0;
+const testAge = () => { S.bonusH = S.age - Math.max(0, Date.now() - S.born) / 3600000; }; // 시험으로 레벨을 바꿔도 함께한 시간은 시작한 날 기준으로 유지한다
 $('testBox').addEventListener('click', e => {
-  const d = e.target.dataset.d; if (e.target.dataset.drop) { S.set.drop = Number(e.target.dataset.drop); Sound.setDrop(S.set.drop); Sound.play('bubble'); markDrop(); save(); return; } if (e.target.dataset.bolt) { Scene.strike(Number(e.target.dataset.bolt)); return; } if (!d) return; Sound.play('tap');
-  if (d === 'day') { advance(24, false); wake(); T.goal = null; } if (d === 'gold') S.gold += 5000; if (d === 'level') { S.age += LV_HOURS * 100; checkLevel(); }
+  const d = e.target.dataset.d; if (e.target.dataset.bolt) { Scene.strike(Number(e.target.dataset.bolt)); return; } if (!d) return; Sound.play('tap'); if (d === 'exit') { setTest(false); showAdmin(); return; }
+  if (d === 'day') { advance(24, false); wake(); T.goal = null; } if (d === 'gold') S.gold += 5000; if (d === 'level') { S.age += LV_HOURS * 100; checkLevel(); testAge(); } if (d === 'down') { S.lv = Math.max(1, S.lv - Number(e.target.dataset.n)); S.age = (S.lv - 1) * LV_HOURS + 0.001; testAge(); toast('Lv.' + S.lv); }
   if (d === 'weather') { const o = ['clear', 'cloudy', 'rain', 'storm', 'snow', null]; forceWeather = o[(o.indexOf(forceWeather) + 1) % o.length]; weatherLabel(); if (forceWeather === 'storm') setTimeout(Scene.strike, 1200); }
   if (d === 'night') { forceNight = !isNight(); T.awake = 0; }
   if (d === 'reset') { if (Date.now() - resetArm < 3000) { noSave = true; localStorage.removeItem(SAVE_KEY); Cloud.forget(); location.reload(); return; } resetArm = Date.now(); e.target.textContent = tr('tReset2'); setTimeout(() => { e.target.textContent = tr('tReset'); }, 3000); }
   hud(); save();
 });
 
-/* 물방울 소리 10종, 천둥 5종 들어보기 */
-[['dropPick', Sound.drops, 'drop'], ['boltPick', Sound.bolts, 'bolt']].forEach(a => { for (let i = 0; i < a[1]; i++) { const k = el('button'); k.dataset[a[2]] = i; k.textContent = i + 1; $(a[0]).append(k); } });
-function markDrop() { [...$('dropPick').children].forEach((k, i) => { k.classList.toggle('on', i === (S.set.drop || 0)); k.setAttribute('aria-pressed', i === (S.set.drop || 0)); }); }
+/* 천둥 들어보기 */
+for (let i = 0; i < Sound.bolts; i++) { const k = el('button'); k.dataset.bolt = i; k.textContent = i + 1; $('boltPick').append(k); }
 
 /* ---------- 시작 ---------- */
-function start() { if (playing) return; playing = true; Sound.init(); Sound.setOptions(S.set); Sound.setDrop(S.set.drop); markDrop(); $('title').hidden = true; $('home').hidden = false; T.awake = 12; hud(); save(); fetchWeather(); if (isFierce()) toast(tr('fierceMsg', { n: S.name })); }
+function start() { if (playing) return; playing = true; Sound.init(); Sound.setOptions(S.set); $('title').hidden = true; $('home').hidden = false; T.awake = 12; hud(); save(); fetchWeather(); if (isFierce()) toast(tr('fierceMsg', { n: S.name })); }
 if (!S.name) { $('nameForm').hidden = false; $('startMsg').hidden = true; }
 $('title').addEventListener('click', () => { if (S.name) start(); });
 $('nameForm').addEventListener('click', e => e.stopPropagation());
@@ -358,16 +374,16 @@ document.addEventListener('focusout', () => { clearTimeout(rsT); rsT = setTimeou
 function syncDolls() { dolls = S.dolls.map(id => dolls.find(d => d.id === id) || { id, x: T.x - T.f * 90, y: T.y, f: 1 }); }
 const dollSize = () => Math.max(12, 40 * T.z); // 거북이의 약 1/5, 단 알아볼 수 있는 최소 크기 유지
 function updateDolls(dt) {
-  const ds = dollSize(); let acc = 0, j = 1; dolls.forEach((d, i) => { const want = 74 * T.z + ds * (0.7 + i * 0.95); while (j < trail.length - 1 && acc < want) { acc += Math.hypot(trail[j].x - trail[j - 1].x, trail[j].y - trail[j - 1].y); j++; } const p = trail[Math.min(j, trail.length - 1)], tx = clamp(p.x, 18, W - 18), ty = Math.max(SURF + 13, p.y + 6 * T.z + Math.sin(time * 2.1 - i * 0.9) * (2 + 5 * T.z)), k = 1 - Math.exp(-dt * (3.4 - i * 0.2)), nx = lerp(d.x, tx, k); if (Math.abs(nx - d.x) > 0.06) d.face = Math.sign(nx - d.x); d.f = lerp(d.f, d.face || 1, 1 - Math.exp(-dt * 7)); d.x = nx; d.y = lerp(d.y, ty, k); });
+  const ds = dollSize(); let acc = 0, j = 1; dolls.forEach((d, i) => { const want = 74 * T.z + ds * (0.7 + i * 0.95); while (j < trail.length - 1 && acc < want) { acc += Math.hypot(trail[j].x - trail[j - 1].x, trail[j].y - trail[j - 1].y); j++; } const p = trail[Math.min(j, trail.length - 1)], tx = clamp(p.x, 18, W - 18), ty = Math.max(SURF + 13, p.y + 6 * T.z + Math.sin(time * 2.1 - i * 0.9) * (2 + 5 * T.z)), k = 1 - Math.exp(-dt * (3.4 - i * 0.2) * (0.35 + 0.65 * Math.abs(d.f))), nx = lerp(d.x, tx, k), ny = lerp(d.y, ty, k), e = 1 - Math.exp(-dt * 5); if (dt > 0) { d.vx = lerp(d.vx || 0, (nx - d.x) / dt, e); d.vy = lerp(d.vy || 0, (ny - d.y) / dt, e); } if (Math.abs(d.vx) > 4 + 5 * T.z) d.face = Math.sign(d.vx); d.f = turnTo(d.f, d.face || 1, dt * 2); d.x = nx; d.y = ny; }); // 돌아설 때는 잠시 느려지고, 몸을 다 돌린 뒤 다시 따라간다
   // 서로 겹치지 않게 밀어내기
   for (let a = 0; a < dolls.length; a++) for (let b = a + 1; b < dolls.length; b++) { const p = dolls[a], q = dolls[b]; let dx = q.x - p.x, dy = q.y - p.y; if (Math.abs(dx) + Math.abs(dy) < 0.5) { dx = Math.cos(b * 2); dy = Math.sin(b * 2); } const l = Math.hypot(dx, dy); if (l < ds * 0.9) { const m = (ds * 0.9 - l) * Math.min(1, dt * 7) * 0.5 / l; p.x -= dx * m; p.y -= dy * m; q.x += dx * m; q.y += dy * m; } }
   dolls.forEach(d => { d.x = clamp(d.x, 18, W - 18); d.y = Math.max(SURF + 11, d.y); });
 }
 function drawAura(c, id, x, y, a, back) {
   if (!id) return; c.save();
-  if (back) { const col = { leaf: '150,205,150', heart: '236,176,192', gold: '236,204,130', rainbow: '176,214,232' }[id]; c.translate(x, y); c.scale(1.35, 0.85); const r = 88 + Math.sin(time * 1.5) * 5, g = c.createRadialGradient(0, 0, 18, 0, 0, r); g.addColorStop(0, `rgba(${col},${0.24 * a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); }
+  if (back) { const col = { leaf: '150,205,150', school: '170,214,236', gold: '236,204,130', plankton: '96,176,255' }[id]; c.translate(x, y); c.scale(1.35, 0.85); const r = 88 + Math.sin(time * 1.5) * 5, g = c.createRadialGradient(0, 0, 18, 0, 0, r); g.addColorStop(0, `rgba(${col},${0.24 * a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); }
   c.restore(); c.save();
-  if (id === 'rainbow' && back) veilRibbons(c, x + 10, y - 4, 116, 70, time, 0.9);
+  if (id === 'school' || id === 'plankton') { c.translate(x, y); (id === 'school' ? auraSchool : auraPlankton)(c, time, back); }
   if (id === 'leaf') {
     for (let i = 0; i < 12; i++) { const g = time * (0.75 + (i % 3) * 0.12) + i * TAU / 12, z = Math.sin(g); if ((z < 0) !== back) continue; drawLeaf(c, x + Math.cos(g) * (104 + (i % 4) * 7), y - 4 + z * 30 + Math.sin(time * 1.6 + i * 2) * 20, 0.75 + z * 0.2 + (i % 3) * 0.14, g * 0.9 + i, 0.95); }
   }
@@ -375,8 +391,7 @@ function drawAura(c, id, x, y, a, back) {
 }
 function drawParts(c) {
   parts.forEach(p => { const a = clamp(p.life / p.max * 1.7, 0, 1); switch (p.k) {
-    case 'bubble': drawBubble(c, p.x, p.y, p.s * (1 + 0.05 * Math.sin(time * 6 + p.r)), a); break;
-    case 'tb': { const k = 1 - p.life / p.max, e = 1 - Math.pow(1 - k, 3), q = p.g + p.w * e, far = p.d * e / 50; drawBubble(c, p.x0 + Math.cos(q) * p.d * e, p.y0 + Math.sin(q) * p.d * e - 9 * k * k + Math.sin(time * 3 + p.r) * 0.8, p.s * Math.min(1, k * 9) * (1 - 0.45 * k), Math.min(1, 1.5 * Math.pow(1 - k, 1.1)) * (1 - 0.55 * far)); break; }
+    case 'bubble': { const q = time * (7 - Math.min(4, p.s * 0.4)) + p.r * 3; c.save(); c.translate(p.x, p.y); c.scale(1 + 0.07 * Math.sin(q), 1 - 0.07 * Math.sin(q)); drawBubble(c, 0, 0, p.s * Math.min(1, (p.max - p.life) * 7 + 0.3), a * 0.95, p.v, Math.sin(q * 0.5) * 0.22); c.restore(); break; }
     case 'heart': drawPetal(c, p.x + Math.sin(time * 1.7 + p.r) * 5, p.y, p.s, p.r + p.w * (p.max - p.life) * 0.6, a * 0.92); break;
     case 'spark': drawSpark(c, p.x, p.y, p.s * (0.7 + 0.3 * Math.sin(time * 9 + p.r)), p.col, a); break;
     case 'z': c.save(); c.globalAlpha = a; c.font = `italic ${p.s}px Georgia, serif`; c.fillStyle = p.col; c.globalAlpha = a * 0.7; c.translate(p.x + Math.sin(time * 1.6 + p.r) * 5, p.y); c.rotate(-0.1); c.fillText('z', 0, 0); c.restore(); break;
@@ -392,10 +407,10 @@ function draw() {
   S.poops.forEach(p => drawPoop(c, p.x, p.a, near1(0.55), time + p.x));
   rip.forEach(r => { if (r.r <= 0) return; const q = r.flat ? 0.25 : 1, f = Math.pow(r.life, 1.6); [[7, 0.06], [3, 0.12], [0.8, 0.34]].forEach(l => { ell(c, r.x, r.y, r.r, r.r * q); c.lineWidth = l[0]; c.strokeStyle = `rgba(214,244,255,${f * l[1]})`; c.stroke(); }); });
   const auraAt = back => { const z = near1(0.2); c.save(); c.translate(T.x, T.y); c.scale(z, z); drawAura(c, S.aura, 0, 0, 1, back); c.restore(); }; auraAt(true);
-  dolls.forEach((d, i) => { c.save(); c.translate(d.x, d.y); c.rotate(Math.sin(time * 1.9 - i) * 0.07); sprTurn(c, d.id, 0, 0, dollSize(), d.f, 0); c.restore(); });
+  dolls.forEach((d, i) => { sprTurn(c, d.id, d.x, d.y, dollSize(), d.f, clamp((d.vy || 0) / (Math.abs(d.vx || 0) + 45), -0.5, 0.5) * 0.7 + Math.sin(time * 1.9 - i) * 0.06); });
   const fz = near1(0.42); pellets.forEach(p => { spr(c, 'pellet', p.x, p.y, p.r * fz * 2.1, p.p + p.y * 0.02); });
   worms.forEach(w => drawWorm(c, w.x, w.y, near1(0.45), time + w.p, 1));
-  if (party) party.s.forEach(s => { if (s.mark) { glow(c, s.x, s.y, 40 + Math.sin(time * 4) * 3, '#ffe2a0', 0.55); ell(c, s.x, s.y, 27, 27); c.lineWidth = 0.9; c.strokeStyle = 'rgba(255,236,190,.75)'; c.stroke(); } drawShrimp(c, s.x, s.y, s.s * near1(0.5), s.fv, time + s.p, clamp(s.vy / 130, -0.3, 0.3)); });
+  if (party) party.s.forEach(s => { if (s.mark) { glow(c, s.x, s.y, 40 + Math.sin(time * 4) * 3, '#ffe2a0', 0.55); ell(c, s.x, s.y, 27, 27); c.lineWidth = 0.9; c.strokeStyle = 'rgba(255,236,190,.75)'; c.stroke(); } drawShrimp(c, s.x, s.y, s.s * near1(0.5), s.fv, time + s.p, clamp((s.sy || 0) / 220, -0.35, 0.35)); });
   c.save(); c.translate(T.x, T.y); c.scale((T.flip < 0 ? -1 : 1) * T.z, T.z); c.rotate(T.tilt * T.yaw); T.stage = stage(); T.time = time; T.mood = isFierce() && !party ? 'fierce' : ''; T.hat = S.hat; T.glasses = S.glasses; const br = 1 + Math.sin(time * (T.asleep ? 1.1 : 1.8)) * 0.008; c.scale(1, br); drawTurtle(c, T); c.restore();
   auraAt(false); drawParts(c); Scene.drawFront(c, time, T);
 }
@@ -406,11 +421,11 @@ function update(dt) {
   simT -= dt; if (simT <= 0) { simT = rand(180, 480); simWeather = pick(['clear', 'clear', 'clear', 'cloudy', 'cloudy', 'rain', 'rain', 'storm']); } if (playing) { apiT -= dt; if (apiT <= 0 && apiWeather) fetchWeather(); }
   const et = envTarget(); Scene.update(dt, et); Sound.scene(party ? 'party' : et.rain ? 'rain' : et.night ? 'night' : 'day', et.rain);
   if (ad) { updateAd(dt); return; }
-  updateFeeding(dt); if (party && !modal) updateParty(dt); updateTurtle(dt); updateDolls(dt);
+  updateVents(dt); updateFeeding(dt); if (party && !modal) updateParty(dt); updateTurtle(dt); updateDolls(dt);
   pellets.forEach(p => { p.age += dt; if (p.y < p.floor) { p.y += p.v * dt; p.x += Math.sin(time * 1.6 + p.p) * 7 * dt; } }); pellets = pellets.filter(p => p.age < 75);
   worms.forEach(w => { if (w.y < 655) { w.y += w.v * dt; w.x += Math.sin(time * 2 + w.p) * 13 * dt; } }); S.poops.forEach(p => { if (p.a < p.y) p.a = Math.min(p.y, p.a + 62 * dt); });
   rip.forEach(r => { r.r += dt * 48; r.life -= dt * 1.05; }); rip = rip.filter(r => r.life > 0);
-  parts.forEach(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.k === 'drop') p.vy += 330 * dt; if (p.k === 'bubble') { p.x += Math.sin(time * 4 + p.r) * 11 * dt; if (p.y < SURF + 2) p.life = 0; } }); parts = parts.filter(p => p.life > 0);
+  parts.forEach(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.k === 'drop') p.vy += 330 * dt; if (p.k === 'bubble') { const e = Math.exp(-dt * 3.2), up = -(26 + Math.sqrt(p.s) * 27); p.vx *= e; p.vy = up + (p.vy - up) * e; p.x += Math.sin(time * 5 + p.r * 2) * (5 + p.s * 2.4) * dt; if (p.y < SURF + 3) { p.life = 0; if (p.s > 2 && rip.length < 24) rip.push({ x: p.x, y: SURF + 3, r: 1.5, life: 0.35, flat: true }); } } }); parts = parts.filter(p => p.life > 0);
 }
 let last = performance.now(), hudT = 0, saveT = 0;
 function frame(t) {

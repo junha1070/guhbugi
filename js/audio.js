@@ -87,30 +87,18 @@ const Sound = (() => {
     if (tick) hiss(t - 0.004 > ac.currentTime ? t - 0.004 : t, 0.012, v * tick, 'bandpass', 5200, 3000, null, 0.8);
   }
   const plink = (f, t, v) => blip(f * 0.62, f * 0.86, 0.045, t, v, 0.5, 0.15), R = (a, b) => a + Math.random() * (b - a);
-  const DROPS = [
-    (t, v) => { const k = R(0.96, 1.05); blip(1040 * k, 1480 * k, 0.034, t, 0.2 * v, 0.55, 0.35); },                                                    // 1 맑은 한 방울
-    (t, v) => { const k = R(0.94, 1.06); blip(430 * k, 650 * k, 0.055, t, 0.3 * v, 0.35, 0.12); },                                                      // 2 둥글고 낮은 방울
-    (t, v) => { const k = R(0.96, 1.05); [[0, 1], [0.31, 0.3], [0.6, 0.1]].forEach(e => blip(860 * k, 1230 * k, 0.04, t + e[0], 0.19 * v * e[1], 1.9, 0.25 * e[1])); }, // 3 동굴에 울리는 방울
-    (t, v) => { [620, 760, 930, 1120, 1010, 1260].forEach((f, i) => blip(f * R(0.97, 1.03), f * 1.3, 0.022, t + i * 0.062 + R(0, 0.012), 0.15 * v * (1 - i * 0.12), 0.45, 0.12)); }, // 4 또르르
-    (t, v) => { blip(235, 360, 0.085, t, 0.36 * v, 0.3, 0); [0.11, 0.19, 0.25].forEach((d, i) => blip(420 + i * 90, 600 + i * 110, 0.035, t + d, 0.08 * v, 0.4, 0)); }, // 5 깊은 물속
-    (t, v) => { const k = R(0.92, 1.1); blip(2050 * k, 2500 * k, 0.014, t, 0.13 * v, 0.35, 0.9); },                                                     // 6 빗방울 한 알
-    (t, v) => { const k = R(0.95, 1.05); blip(720 * k, 1060 * k, 0.036, t, 0.21 * v, 0.5, 0.25); blip(980 * k, 1400 * k, 0.026, t + 0.15, 0.13 * v, 0.55, 0.2); blip(1180 * k, 1620 * k, 0.02, t + 0.215, 0.07 * v, 0.6, 0.15); }, // 7 똑, 또독
-    (t, v) => { for (let i = 0; i < 11; i++) { const f = R(380, 1050); blip(f, f * R(1.15, 1.4), R(0.018, 0.04), t + i * 0.055 + R(0, 0.035), v * R(0.04, 0.11), 0.35, 0); } }, // 8 잔잔한 보글보글
-    (t, v) => { const k = R(0.97, 1.04); blip(1320 * k, 1720 * k, 0.045, t, 0.15 * v, 0.9, 0.3); tone(2960 * k, t, 0.55, 0.014 * v, 'sine', pool); tone(4710 * k, t, 0.3, 0.007 * v, 'sine', pool); }, // 9 유리잔 속 물방울
-    (t, v) => { lap(t, 0.5, 0.05 * v); blip(510, 700, 0.045, t + 0.09, 0.13 * v, 0.5, 0); blip(690, 930, 0.035, t + 0.21, 0.07 * v, 0.5, 0); }           // 10 손끝으로 물을 쓰다듬기
-  ];
+  function orb(f, rise, dec, t, v, wet) { // 둥근 방울 : 기본음 + 조금 어긋난 겹음 + 아주 옅은 물소리
+    blip(f, f * rise, dec, t, v, wet, 0); blip(f * 1.51, f * 1.51 * rise, dec * 0.55, t + 0.003, v * 0.16, wet, 0); hiss(t, 0.035, v * 0.1, 'bandpass', f * 2.2, f * 3, null, 1.6);
+  }
   const CALM = [1174.7, 1318.5, 1480, 1760, 1975.5];
-  let dropIdx = 0;
   /* 천둥 : 번개 줄기를 수천 토막으로 나누고, 각 토막의 충격파가 거리만큼 늦게 도착하는 것을 더한다.
      가까우면 찢어지고 갈라지는 소리, 멀면 길게 구르는 소리가 된다 */
   const BOLTS = [
     { dist: 90, top: 1500, side: 900, sec: 4.2, drive: 5, vol: 0.75, strokes: [0, 0.07] },                     // 바로 앞에서 쩍 갈라짐
-    { dist: 260, top: 1300, side: 1600, sec: 4.8, drive: 5, vol: 0.72, strokes: [0, 0.05, 0.12, 0.2, 0.31], tear: 0.5 }, // 찢어지며 파지직
     { dist: 900, top: 2000, side: 2600, sec: 6, drive: 4, vol: 0.7, strokes: [0, 0.09, 0.16] },                // 갈라진 뒤 굴러감
-    { dist: 2300, top: 1500, side: 5200, sec: 8, drive: 3.4, vol: 0.6, strokes: [0, 0.13], far: true },        // 구름 속에서 길게 우르르
-    { dist: 420, top: 1600, side: 1900, sec: 5.6, drive: 4.6, vol: 0.72, strokes: [0, 0.06, 0.72, 0.8], tear: 0.22 } // 두 번 연달아
+    { dist: 2300, top: 1500, side: 5200, sec: 8, drive: 3.4, vol: 0.6, strokes: [0, 0.13], far: true }         // 구름 속에서 길게 우르르
   ];
-  const boltBuf = [];
+  const THUNDER_VOL = 0.5, boltBuf = [];
   function thunderData(p, sr) {
     const n = Math.floor(sr * p.sec), L = new Float32Array(n), Q = new Float32Array(n), put = (at, amp, sg, pan) => { const s = sg * sr, w = Math.ceil(s * 4), c = at * sr; if (c + w >= n || c - w < 0) return; const gl = amp * Math.sqrt(1 - pan), gr = amp * Math.sqrt(pan), i0 = Math.floor(c - w); for (let i = i0; i <= c + w; i++) { const x = (i - c) / s, y = -x * Math.exp(-x * x / 2); L[i] += y * gl; Q[i] += y * gr; } };
     const pos = { x: p.dist, y: R(-60, 60), z: 0 }, dir = { x: 0, y: 0, z: 1 }, segs = []; let up = true;
@@ -124,7 +112,7 @@ const Sound = (() => {
   function thunderBuf(i) { if (!boltBuf[i]) { const d = thunderData(BOLTS[i], ac.sampleRate), b = ac.createBuffer(2, d[0].length, ac.sampleRate); b.getChannelData(0).set(d[0]); b.getChannelData(1).set(d[1]); boltBuf[i] = b; } return boltBuf[i]; }
   function lap(t, dur, v) { const s = ac.createBufferSource(); s.buffer = noiseBuf; const b = ac.createBiquadFilter(), g = ac.createGain(); b.type = 'bandpass'; b.Q.value = 1.1; b.frequency.setValueAtTime(900, t); b.frequency.exponentialRampToValueAtTime(2600, t + dur * 0.4); b.frequency.exponentialRampToValueAtTime(700, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + dur * 0.35); g.gain.linearRampToValueAtTime(0, t + dur); s.connect(b); b.connect(g); g.connect(sfxBus); g.connect(pool); s.start(t, Math.random()); s.stop(t + dur + 0.05); }
   const SFX = {
-    bubble(t) { DROPS[dropIdx](t, [2.3, 1.5, 2.4, 1.3, 1.1, 3.2, 1.2, 1.2, 2.2, 1.3][dropIdx]); },
+    bubble(t) { const k = R(0.95, 1.06); orb(1180 * k, 1.28, 0.03, t, 0.24, 1.5); orb(1770 * k, 1.2, 0.018, t + 0.12, 0.077, 1.9); }, // 이슬 한 방울
     drop(t) { blip(R(620, 980), R(1050, 1300), 0.016, t, 0.06, 0.3, 0.2); },
     eat(t) { hiss(t, 0.06, 0.25, 'bandpass', 1500); hiss(t + 0.09, 0.07, 0.22, 'bandpass', 1100); tone(260, t, 0.07, 0.1, 'triangle', null, 170); },
     shrimp(t) { hiss(t, 0.07, 0.3, 'bandpass', 2600); hiss(t + 0.08, 0.07, 0.25, 'bandpass', 1900); tone(660, t + 0.1, 0.12, 0.16, 'sine'); tone(990, t + 0.18, 0.18, 0.16, 'sine'); },
@@ -132,7 +120,7 @@ const Sound = (() => {
     poop(t) { tone(150, t, 0.28, 0.16, 'sine', null, 96); plink(620, t + 0.12, 0.05); },
     clean(t) { lap(t, 0.9, 0.07); [1174.7, 1480, 1760].forEach((f, i) => plink(f, t + 0.12 + i * 0.1, 0.08)); },
     flush(t) { lap(t, 2, 0.16); lap(t + 0.5, 1.8, 0.1); for (let i = 0; i < 8; i++) plink(CALM[i % 5] * 0.75, t + 0.2 + i * 0.17, 0.05); },
-    thunder(t, i) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = thunderBuf(i || 0); s.playbackRate.value = R(0.94, 1.06); s.connect(g); g.connect(sfxBus); const w = ac.createGain(); w.gain.value = 0.16; s.connect(w); w.connect(pool); s.start(t); },
+    thunder(t, i) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = thunderBuf(i || 0); s.playbackRate.value = R(0.94, 1.06); g.gain.value = THUNDER_VOL; s.connect(g); g.connect(sfxBus); const w = ac.createGain(); w.gain.value = 0.16 * THUNDER_VOL; s.connect(w); w.connect(pool); s.start(t); },
     level(t) { ['D4', 'A4', 'D5', 'F#5', 'A5'].forEach((n, i) => { tone(freq(n), t + i * 0.13, 1.6, 0.1, 'sine', pool); tone(freq(n), t + i * 0.13, 0.9, 0.07, 'sine'); tone(freq(n) * 3, t + i * 0.13, 0.5, 0.012, 'sine', pool); }); },
     buy(t) { [1760, 2637].forEach((f, i) => { tone(f, t + i * 0.09, 0.9, 0.07, 'sine', pool); tone(f, t + i * 0.09, 0.35, 0.05, 'sine'); }); },
     tap(t) { blip(520, 700, 0.02, t, 0.13, 0.2, 0.1); },
@@ -145,7 +133,7 @@ const Sound = (() => {
   return {
     init, setOptions,
     play(name, arg) { if (ac && ac.state === 'running' && opt.sfx && SFX[name]) SFX[name](ac.currentTime + 0.006, arg); },
-    setDrop(i) { dropIdx = clamp(Math.floor(i) || 0, 0, DROPS.length - 1); }, drops: DROPS.length, bolts: BOLTS.length, thunderData: (i, sr) => thunderData(BOLTS[i], sr),
+    bolts: BOLTS.length, thunderData: (i, sr) => thunderData(BOLTS[i], sr),
     scene(id, rain) { want = id; rainy = rain; },
     suspend() { if (ac) ac.suspend(); }, resume() { if (ac) ac.resume(); },
     info() { return { state: ac && ac.state, song: cur && cur.id }; }

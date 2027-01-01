@@ -119,7 +119,7 @@ const Scene = (() => {
     const n = env.night, v = 1 - env.cloud * 0.8, HZ = 264, mx = 196, my = 196; let g = c.createLinearGradient(0, 0, 0, HZ);
     g.addColorStop(0, tone('#3f7fb8', '#3d5688', '#0a1434', '#5b6878')); g.addColorStop(0.55, tone('#8fc0dd', '#c98f9a', '#22386e', '#8b98a4')); g.addColorStop(1, tone('#f1e6dc', '#ffcf94', '#6f7fb0', '#b7bfc4')); c.fillStyle = g; c.fillRect(0, 0, W, HZ + 2);
     if (n > 0.02) { c.fillStyle = '#fff'; stars.forEach(s => { c.globalAlpha = n * v * (0.5 + 0.4 * Math.sin(t * 1.5 + s.p)) * clamp((240 - s.y) / 90, 0, 1); ell(c, s.x, s.y, s.r, s.r); c.fill(); }); c.globalAlpha = 1; }
-    c.save(); c.globalCompositeOperation = 'lighter'; glow(c, mx, my, 170, n > 0.5 ? '#8fa8e6' : '#ffdcae', (0.75 - 0.35 * n) * v); glow(c, mx, my, 46 + 34 * n, n > 0.5 ? '#dfe6f6' : '#fff6e0', (0.95 - 0.45 * n) * v); c.restore(); if (n > 0.02) { c.globalAlpha = n * v; const m = paintedMoon(); if (m) { c.save(); c.translate(mx, my); c.rotate(-0.35); c.globalAlpha = n * v; c.imageSmoothingQuality = 'high'; c.drawImage(m, -32, -32, 64, 64); const g2 = c.createRadialGradient(-12, -12, 8, 0, 0, 33); g2.addColorStop(0, 'rgba(255,248,222,.30)'); g2.addColorStop(0.65, 'rgba(120,120,150,.04)'); g2.addColorStop(1, 'rgba(58,62,112,.34)'); c.fillStyle = g2; ell(c, 0, 0, 31.8, 31.8); c.fill(); c.restore(); } c.globalAlpha = 1; }
+    c.save(); c.globalCompositeOperation = 'lighter'; glow(c, mx, my, 170, n > 0.5 ? '#8fa8e6' : '#ffdcae', (0.75 - 0.35 * n) * v); glow(c, mx, my, 46 + 34 * n, n > 0.5 ? '#dfe6f6' : '#fff6e0', (0.95 - 0.45 * n) * v); c.restore(); if (n > 0.02) drawMoon(c, mx, my, MOON_R, n * v);
     c.globalAlpha = (0.62 + 0.38 * env.cloud) * (1 - 0.45 * n); scroll(c, clouds, 58, 900, 210, t * 2.2); if (env.cloud > 0.05) { c.globalAlpha = env.cloud * 0.85; scroll(c, clouds, 20, 900, 230, t * 3.6 + 400); } c.globalAlpha = 1;
     if (env.golden * (1 - n) > 0.02) { c.save(); c.globalCompositeOperation = 'soft-light'; c.fillStyle = `rgba(255,140,90,${0.5 * env.golden * (1 - n)})`; c.fillRect(0, 0, W, HZ); c.restore(); }
     if (env.rain > 0.02) { c.fillStyle = `rgba(66,78,92,${env.rain * 0.42})`; c.fillRect(0, 0, W, HZ); }
@@ -151,7 +151,7 @@ const Scene = (() => {
     if (env.snow > 0.02) { c.fillStyle = `rgba(255,255,255,${0.9 * env.snow})`; drops.forEach((d, i) => { ell(c, (d.x + Math.sin(t * 0.8 + i) * 14) % W, (d.y + t * (16 + i % 14)) % SURF, 1 + (i % 4) * 0.45, 1 + (i % 4) * 0.45); c.fill(); }); }
     const dim = clamp(env.cloud * 0.1 + env.rain * 0.16, 0, 0.28), n = env.night;
     if (n > 0.01 || dim > 0.01) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = mix(mix('#ffffff', '#566a80', dim), '#7f92cc', n * 0.85); c.fillRect(0, 0, W, H); c.restore(); }
-    if (n > 0.02) { const m = paintedMoon(), v = (1 - env.cloud * 0.8) * n; if (m) { c.save(); c.translate(196, 196); c.rotate(-0.35); c.imageSmoothingQuality = "high"; c.globalAlpha = 0.8 * v; c.drawImage(m, -32, -32, 64, 64); const g2 = c.createRadialGradient(-13, -13, 6, 2, 2, 34); g2.addColorStop(0, "rgba(255,246,216,.34)"); g2.addColorStop(0.7, "rgba(150,140,150,0)"); g2.addColorStop(1, "rgba(48,54,104,.5)"); c.fillStyle = g2; ell(c, 0, 0, 31.6, 31.6); c.fill(); c.globalCompositeOperation = "lighter"; glow(c, 0, 0, 74, "#ffe9c0", 0.26); c.restore(); } } // 밤 색조 위로 떠오르는 달빛
+    if (n > 0.02) { const v = (1 - env.cloud * 0.8) * n; drawMoon(c, 196, 196, MOON_R, 0.86 * v); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 196, 196, MOON_R * 1.9, '#ffe9c4', 0.2 * v); glow(c, 196, 196, MOON_R * 4, '#9db4ec', 0.16 * v); c.restore(); } // 밤 색조 위로 떠오르는 달빛
     if (who && who.y > SURF) drawBolt(c, 0.8);
     c.drawImage(grain, 0, 0, W, H);
     if (who) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, who.x, who.y, 22 + who.z * 110, '#bfefff', 0.2 + 0.14 * n); c.restore(); }
@@ -186,6 +186,7 @@ const Scene = (() => {
     if (!b.hits.length && b.a < 0.015) bolt = null;
   }
 
+  const MOON_R = 38;
   let nextBolt = 5, raincd = 0;
 
   function update(dt, target) {

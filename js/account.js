@@ -57,7 +57,7 @@ async function linkAccount(quiet) {
   else { closeModal(); modalArg = { me, useLocal }; openModal('choose'); return; }
   titleState(); afterLogin(quiet);
 }
-function afterLogin(quiet) { $('bTest').hidden = !(DEV || (Cloud.me && Cloud.me.admin)); if (Cloud.me && Cloud.me.admin) { closeModal(); showGate(); } else if (!quiet) { closeModal(); openModal('account'); } }
+function afterLogin(quiet) { if (Cloud.me && Cloud.me.admin) { closeModal(); showGate(); } else if (!quiet) { closeModal(); openModal('account'); } }
 function titleState() { if (playing && !S.name) { playing = false; $('home').hidden = true; $('title').hidden = false; } $('nameForm').hidden = !!S.name; $('startMsg').hidden = !S.name; $('toLogin').hidden = Cloud.logged; }
 
 /* ---------- 화면 ---------- */
@@ -104,7 +104,7 @@ const PAGES = {
 /* ---------- 관리자 (junha1070) ---------- */
 function overlay(id) { let o = $(id); if (o) o.remove(); o = el('section', 'over'); o.id = id; $('ui').append(o); return o; }
 function showGate() {
-  const o = overlay('gate'); o.append(txt('h2', '', 'Guhbugi'), txt('p', '', '어디로 들어갈까요?')); const mk = (t, s, fn) => { const k = el('button', 'choice col'); k.append(txt('b', '', t), txt('span', '', s)); k.onclick = () => { Sound.play('tap'); fn(); }; o.append(k); };
+  setTest(false);  const o = overlay('gate'); o.append(txt('h2', '', 'Guhbugi'), txt('p', '', '어디로 들어갈까요?')); const mk = (t, s, fn) => { const k = el('button', 'choice col'); k.append(txt('b', '', t), txt('span', '', s)); k.onclick = () => { Sound.play('tap'); fn(); }; o.append(k); };
   mk('관리자 화면', '플레이어 정보 보기, 선물 보내기', () => { o.remove(); showAdmin(); }); mk('플레이 화면', S.name ? `${S.name} · Lv.${S.lv}` : '새 거북이 키우기', () => { o.remove(); if (S.name) start(); });
 }
 const ago = t => { if (!t) return '아직 저장 없음'; const m = Math.max(0, (Date.now() - new Date(t)) / 60000); return m < 2 ? '지금 접속 중' : m < 60 ? `${Math.floor(m)}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
@@ -115,9 +115,11 @@ function nowOf(d) { // 마지막 저장 뒤 흐른 시간까지 더해 지금 �
 const giftText = g => [g.gold && `골드 ${fmt(g.gold)}`, g.worms && `밀웜 ${g.worms}개`, g.levels && `레벨 +${g.levels}`].filter(Boolean).join(', ');
 async function showAdmin() {
   const o = overlay('admin'), head = el('header'), body = el('div', 'list'), back = txt('button', 'link', '나가기'), re = txt('button', 'link', '새로고침'); head.append(back, txt('h2', '', '관리자'), re); o.append(head, body); back.onclick = () => { o.remove(); showGate(); }; let all = [], open = null, q = '';
+  const tryBtn = el('button', 'choice col'); tryBtn.append(txt('b', '', '테스트 해보기'), txt('span', '', '내 거북이의 레벨, 골드, 날씨를 바꿔 봅니다.')); tryBtn.onclick = () => { Sound.play('tap'); o.remove(); setTest(true); if (S.name) start(); };
   const load = async () => { re.disabled = true; try { all = await Cloud.rpc('admin_players'); draw(); } catch (e) { body.replaceChildren(txt('p', 'err', '목록을 불러오지 못했어요. 새로고침을 눌러주세요.')); } re.disabled = false; }; re.onclick = load;
   function draw() {
     body.replaceChildren(); const p = all.find(x => x.id === open); if (p) { detail(p); return; }
+    body.append(tryBtn);
     const week = all.filter(x => x.seen && Date.now() - new Date(x.seen) < 6048e5).length; body.append(txt('p', 'sum', `플레이어 ${all.length}명 · 최근 7일 접속 ${week}명`)); const s = el('input'); s.type = 'text'; s.placeholder = '아이디나 거북이 이름 찾기'; s.value = q; body.append(s); const box = el('div', 'rows'); body.append(box);
     const fill = () => { box.replaceChildren(); const r = all.filter(x => (x.username + ' ' + (x.data ? x.data.name : '')).toLowerCase().includes(q.toLowerCase())); r.forEach(x => { const k = el('button', 'pl'), d = x.data, n = d && nowOf(d); k.append(txt('b', '', x.username), txt('em', '', n ? 'Lv.' + n.lv : '-'), txt('span', '', d ? `${d.name} · ${n.mood}` : '아직 시작하지 않음'), txt('small', '', ago(x.seen))); k.onclick = () => { open = x.id; draw(); body.scrollTop = 0; }; box.append(k); }); if (!r.length) box.append(txt('p', '', all.length ? '찾는 플레이어가 없어요.' : '아직 가입한 플레이어가 없어요.')); };
     s.oninput = () => { q = s.value; fill(); }; fill();
@@ -137,7 +139,7 @@ $('toLogin').onclick = e => { e.stopPropagation(); openModal('account'); };
 let began = false; setInterval(() => { if (playing && !began) { began = true; Cloud.push().catch(() => {}); } }, 1000); // 시작하자마자 선물을 확인한다
 setInterval(() => { if (playing && !document.hidden) Cloud.push().catch(() => {}); }, 30000);
 document.addEventListener('visibilitychange', () => { Cloud.push(document.hidden).catch(() => {}); });
-$('bTest').hidden = !DEV; titleState();
+setTest(false); titleState();
 (async () => {
   const h = new URLSearchParams(location.hash.slice(1)); if (h.get('type') === 'recovery' && h.get('access_token')) { history.replaceState(null, '', location.pathname); modalArg = { access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: Number(h.get('expires_in')) }; openModal('newpw'); return; }
   if (Cloud.on && Cloud.logged) try { await linkAccount(true); } catch (e) { titleState(); /* 연결이 안 되면 이 기기의 기록으로 계속한다 */ }

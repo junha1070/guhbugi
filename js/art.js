@@ -20,7 +20,7 @@ function shade(c, pathFn, hi, mid, lo, x, y, r, line) { // scene.js 의 돌·달
 /* ================= 이미지 ================= */
 const IMG = {}, MIPS = {};
 const PART = { tail: [-63.81, -5.06, 23.29, 11.14], farleg: [49.63, -0.38, 48.87, 24.05], neck: [23.42, -31.27, 49.88, 41.52], head: [55.07, -37.22, 46.84, 40.26], jaw: [71.28, -12.91, 28.11, 15.45], body: [-50.64, -1.14, 115.46, 28.11], hind: [-72.29, 0.38, 45.83, 26.33], near: [4.68, -1.77, 47.6, 44.56], shell: [-56.46, -46.46, 112.42, 57.98] };
-const ART_READY = Promise.all([...Object.keys(PART).map(n => 't-' + n), 't-turn', ...'worm duck shrimp turtle salmon catfish penguin otter angler santa straw gnome crown hairbow neckbow earring moon bag coin mealworm poop pellet petal leaf abalone'.split(' ').map(n => 'i-' + n)].map(n => new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = `assets/${n}.webp`; })));
+const ART_READY = Promise.all([...Object.keys(PART).map(n => 't-' + n), 't-turn', 'bubbles', ...'worm duck shrimp turtle salmon catfish penguin otter angler'.split(' ').map(n => 'r-' + n), ...'worm duck shrimp turtle salmon catfish penguin otter angler santa straw gnome crown plum neckbow beanie wizard pith aviator moon bag coin mealworm poop pellet petal leaf silver golden plankton'.split(' ').map(n => 'i-' + n)].map(n => new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = `assets/${n}.webp`; })));
 
 /* 굶은 단계(0~5)에 따라 빛이 바래고 주름이 잡힌 그림을 만든다 */
 function aged(n, st) {
@@ -42,10 +42,12 @@ function spr(c, n, x, y, w, rot, a) { // 중심 (x,y), 너비 w
   if (rot) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(i, -w / 2, -h / 2, w, h); c.restore(); } else c.drawImage(i, x - w / 2, y - h / 2, w, h); c.globalAlpha = o;
 }
 function sprFit(c, n, x, y, box, rot) { const i = IMG['i-' + n]; if (i) spr(c, n, x, y, box * Math.min(1, i.width / i.height), rot); }
-/* 방향을 바꿀 때 납작하게 접히지 않도록, 폭을 조금만 줄이면서 반대쪽 그림으로 스며들게 한다 */
+/* 펫·새우 돌아서기 : 옆모습(|f|=1) → 비스듬 → 정면(0) 으로 미리 만든 8장을 이어 그린다. 뒤집거나 접지 않는다 */
 function sprTurn(c, n, x, y, box, f, rot) {
-  const k = Math.abs(f), s = f < 0 ? -1 : 1, one = (d, a) => { c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(d * (0.62 + 0.38 * k), 1); sprFit(c, n, 0, 0, box, rot); c.restore(); };
-  const m = clamp(0.5 - k, 0, 0.5); one(s, 1 - m * 0.6); if (m > 0) one(-s, m);
+  const k = Math.abs(f), s = f < 0 ? -1 : 1, q = (1 - k) * 8; c.save(); c.translate(x, y); c.scale(s, 1); if (rot) c.rotate(rot * k);
+  if (q < 0.05 || !IMG['r-' + n]) { sprFit(c, n, 0, 0, box); c.restore(); return; }
+  const b = box * 1.34, m = pickMip('r-' + n, b * 8 * zoomOf(c)), w = m.height, i = Math.floor(q), g = q - i, one = (u, a) => { c.save(); c.globalAlpha *= a; if (!u) sprFit(c, n, 0, 0, box); else c.drawImage(m, (u - 1) * w, 0, w, w, -b / 2, -b / 2, b, b); c.restore(); };
+  one(Math.min(8, i), 1); if (g > 0.05 && i < 8) one(i + 1, g); c.restore();
 }
 
 /* ================= 거북이 =================
@@ -74,9 +76,9 @@ function drawTurtle(c, t) {
 function drawTurning(c, t, yaw, st, z) {
   const f = (1 - yaw) * 11, i0 = Math.floor(f), m = pickMip('t-turn', 776 * z, st); if (!m) return; const w = m.width / 4, h = m.height / 3, bob = Math.sin(t.time * 2) * 0.6, one = (i, a) => { c.save(); c.globalAlpha *= a; c.drawImage(m, (i % 4) * w, (i >> 2) * h, w, h, -84, -54 + bob, 194, 110); c.restore(); };
   const hat = back => {
-    if (!t.hat) return; const p = turn2(yaw, [81.9, -37], [60.2, -39.7], [0.3, -37.2]), side = t.hat === 'earring', cen = Array.isArray(WORN[t.hat]) ? WORN[t.hat][0] : (WORN[t.hat].to[0][0] + WORN[t.hat].to[1][0]) / 2, mm = side ? 0 : clamp((0.22 - yaw) * 2.4, 0, 0.5);
-    c.save(); c.globalAlpha *= side ? clamp((yaw - 0.35) * 3, 0, 1) : 1; c.translate(p[0], p[1] + bob + (t.hat === 'neckbow' ? 2 * (1 - yaw) : 0));
-    const o = (d, a) => { c.save(); c.globalAlpha *= a; c.scale(d, 1); c.translate(side ? -81.9 : lerp(-cen, -81.9, yaw), 37); drawWorn(c, t.hat, back, 1 - yaw); c.restore(); }; o(1, 1); if (mm > 0) o(-1, mm); c.restore();
+    if (!t.hat) return; const p = turn2(yaw, [81.9, -37], [60.2, -39.7], [0.3, -37.2]), cen = Array.isArray(WORN[t.hat]) ? WORN[t.hat][0] : (WORN[t.hat].to[0][0] + WORN[t.hat].to[1][0]) / 2, mm = clamp((0.22 - yaw) * 2.4, 0, 0.5);
+    c.save(); c.translate(p[0], p[1] + bob + (t.hat === 'neckbow' ? 2 * (1 - yaw) : 0));
+    const o = (d, a) => { c.save(); c.globalAlpha *= a; c.scale(d, 1); c.translate(lerp(-cen, -81.9, yaw), 37); drawWorn(c, t.hat, back, 1 - yaw); c.restore(); }; o(1, 1); if (mm > 0) o(-1, mm); c.restore();
   };
   hat(true); one(Math.min(11, i0), 1); if (f - i0 > 0.05 && i0 < 11) one(i0 + 1, f - i0);
   c.save(); c.translate(0, bob); if (t.glasses) drawGlasses(c, t.glasses, yaw); c.restore(); hat(false);
@@ -93,12 +95,17 @@ function drawLids(c, t) { // 위에서 내려오는 눈꺼풀
 }
 /* 모자는 앞뒤로 나눠 씌운다 : 안쪽·뒤쪽 챙은 머리 뒤, rim 곡선 위쪽(앞면)만 머리 앞에 그린다.
    fit = 그림 속에서 머리가 닿는 양 끝(0~1), to = 그 점이 놓일 머리 위치, rim = 앞쪽 테두리 */
+const ALL_FRONT = [[-0.1, 1.3], [0.5, 1.3], [1.1, 1.3]]; // 그림 전체가 머리 앞에 오는 모자
 const WORN = {
   santa: { fit: [[0.35, 0.93], [0.93, 0.79]], to: [[60.5, -22.5], [95.5, -31]], rim: [[-0.1, 1.1], [0.24, 1], [0.34, 0.97], [0.43, 0.87], [0.55, 0.78], [0.7, 0.725], [0.84, 0.73], [0.91, 0.79], [1, 0.9]] },
   straw: { fit: [[0.15, 0.6], [0.83, 0.86]], to: [[58.5, -25.5], [97, -29.5]], rim: [[-0.1, 0.6], [0.02, 0.57], [0.11, 0.545], [0.22, 0.575], [0.35, 0.65], [0.48, 0.74], [0.62, 0.8], [0.8, 0.845], [0.97, 0.84], [1.1, 0.84]] },
   gnome: { fit: [[0.2, 0.94], [0.9, 0.94]], to: [[60.5, -24], [95, -31.5]], rim: [[-0.1, 1.1], [0.14, 0.98], [0.2, 0.92], [0.33, 0.855], [0.5, 0.835], [0.66, 0.85], [0.8, 0.895], [0.9, 0.96], [1.1, 1.1]] },
   crown: { fit: [[0.14, 0.9], [0.9, 0.9]], to: [[62, -28], [92, -34]], rim: [[-0.1, 0.92], [0.13, 0.875], [0.2, 0.84], [0.35, 0.825], [0.5, 0.82], [0.66, 0.825], [0.82, 0.84], [0.9, 0.875], [1.1, 0.92]] },
-  hairbow: [69.5, -35.5, 20, -0.42], neckbow: [61.5, 4, 23, 0.1], earring: [64.5, -6, 8.5, 0.06]
+  plum: [70, -36, 22, -0.35], neckbow: [61.5, 4, 23, 0.1],
+  beanie: { fit: [[0.08, 0.95], [0.96, 0.7]], to: [[59, -22], [95, -30.5]], rim: ALL_FRONT, up: 4 },
+  wizard: { fit: [[0.17, 0.9], [0.82, 0.69]], to: [[60, -25], [94, -32]], rim: ALL_FRONT },
+  pith: { fit: [[0.16, 0.86], [0.86, 0.56]], to: [[59.5, -25], [94.5, -31.5]], rim: ALL_FRONT },
+  aviator: { fit: [[0.08, 0.72], [0.96, 0.42]], to: [[58.5, -22], [95, -31]], rim: ALL_FRONT, up: 5, cut: 0.33 }
 };
 function ribbon(c, pts, w, lo, hi) { c.lineCap = 'round'; [[w + 1, 'rgba(40,26,20,.35)'], [w, lo], [w * 0.42, hi]].forEach(s => { c.beginPath(); c.moveTo(pts[0], pts[1]); c.quadraticCurveTo(pts[2], pts[3], pts[4], pts[5]); c.lineWidth = s[0]; c.strokeStyle = s[1]; c.stroke(); }); }
 function drawWorn(c, id, back, level) {
@@ -106,9 +113,10 @@ function drawWorn(c, id, back, level) {
   if (Array.isArray(p)) { if (back) return; if (!level && id === 'neckbow') ribbon(c, [54.5, -25, 51, -6, 61.5, 4], 1.9, '#53617c', '#8f9fbd'); spr(c, id, p[0], p[1], p[2], p[3]); return; }
   const im = IMG['i-' + id]; if (!im) return; const r = im.height / im.width, A = p.fit[0], B = p.fit[1], dx = B[0] - A[0], dy = (B[1] - A[1]) * r, ex = p.to[1][0] - p.to[0][0], ey = p.to[1][1] - p.to[0][1];
   const w = Math.hypot(ex, ey) / Math.hypot(dx, dy), h = w * r, tilt = Math.atan2(ey, ex); // level = 1 이면 정면 : 기울기를 없앤다
-  c.save(); c.translate((p.to[0][0] + p.to[1][0]) / 2, (p.to[0][1] + p.to[1][1]) / 2); c.rotate(tilt * (1 - (level || 0)) - Math.atan2(dy, dx)); c.translate(-w * (A[0] + B[0]) / 2, -h * (A[1] + B[1]) / 2);
+  c.save(); c.translate((p.to[0][0] + p.to[1][0]) / 2, (p.to[0][1] + p.to[1][1]) / 2 - (p.up || 0) * (level || 0)); c.rotate(tilt * (1 - (level || 0)) - Math.atan2(dy, dx)); c.translate(-w * (A[0] + B[0]) / 2, -h * (A[1] + B[1]) / 2);
   const edge = (o) => p.rim.forEach((q, i) => { if (!i) c.moveTo(q[0] * w, q[1] * h + o); else { const n = p.rim[i + 1]; if (n) c.quadraticCurveTo(q[0] * w, q[1] * h + o, (q[0] + n[0]) / 2 * w, (q[1] + n[1]) / 2 * h + o); else c.lineTo(q[0] * w, q[1] * h + o); } });
   const m = pickMip('i-' + id, w * zoomOf(c));
+  if (p.cut && level) { c.beginPath(); c.rect(-w, -h, w * 3, h * (2 - p.cut * level)); c.clip(); } // 정면에서는 귀덮개가 눈을 가리지 않게
   if (back) { c.drawImage(m, 0, 0, w, h); }
   else {
     c.save(); c.beginPath(); c.rect(A[0] * w + 1, -h, (B[0] - A[0]) * w - 2, h * 3); c.clip(); c.lineJoin = 'round'; [[7, 0.07], [4.4, 0.1], [2.2, 0.16]].forEach(s => { c.beginPath(); edge(0.5); c.lineWidth = s[0]; c.strokeStyle = `rgba(38,26,14,${s[1]})`; c.stroke(); }); c.restore(); // 챙 아래 그늘
@@ -132,18 +140,11 @@ function drawLeaf(c, x, y, s, rot, a) { spr(c, 'leaf', x, y, 13 * s, rot, a); }
 function drawSpark(c, x, y, s, col, a) { // 가늘게 번지는 빛점
   c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, y, s * 2.2, col, a * 0.75); glow(c, x, y, s * 0.7, '#fffdf0', a); c.globalAlpha *= a * 0.55; c.strokeStyle = '#fff8dc'; c.lineWidth = Math.max(0.35, s * 0.09); c.beginPath(); c.moveTo(x - s * 1.3, y); c.lineTo(x + s * 1.3, y); c.moveTo(x, y - s * 1.3); c.lineTo(x, y + s * 1.3); c.stroke(); c.restore();
 }
-/* 물방울 : 얇은 막, 아래쪽에 고인 빛, 위쪽 창문빛을 겹쳐 미리 그려 둔다 */
-const bubbleCv = (() => {
-  const v = makeCanvas(128, 128), c = v.getContext('2d'); c.translate(64, 64); const R = 56;
-  let g = c.createRadialGradient(0, 0, R * 0.25, 0, 0, R); g.addColorStop(0, 'rgba(200,236,248,0)'); g.addColorStop(0.62, 'rgba(190,230,246,.05)'); g.addColorStop(0.86, 'rgba(206,240,252,.26)'); g.addColorStop(0.965, 'rgba(240,252,255,.82)'); g.addColorStop(1, 'rgba(235,250,255,0)'); c.fillStyle = g; ell(c, 0, 0, R, R); c.fill();
-  c.save(); ell(c, 0, 0, R * 0.97, R * 0.97); c.clip(); g = c.createRadialGradient(R * 0.3, R * 0.42, 0, R * 0.3, R * 0.42, R * 0.72); g.addColorStop(0, 'rgba(236,252,255,.42)'); g.addColorStop(1, 'rgba(236,252,255,0)'); c.fillStyle = g; c.fillRect(-R, -R, R * 2, R * 2);
-  [['255,196,214', -2.5, 0.13], ['196,255,232', -0.4, 0.12], ['190,206,255', 1.5, 0.16]].forEach(k => { const x = Math.cos(k[1]) * R * 0.72, y = Math.sin(k[1]) * R * 0.72; g = c.createRadialGradient(x, y, 0, x, y, R * 0.55); g.addColorStop(0, `rgba(${k[0]},${k[2] * 1.8})`); g.addColorStop(1, `rgba(${k[0]},0)`); c.fillStyle = g; c.fillRect(-R, -R, R * 2, R * 2); }); c.restore();
-  c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, R * 0.8, 0.35, 1.45); c.lineWidth = 2.6; c.strokeStyle = 'rgba(255,255,255,.42)'; c.stroke();
-  c.save(); c.translate(-R * 0.42, -R * 0.46); c.rotate(-0.75); g = c.createRadialGradient(0, 0, 0, 0, 0, R * 0.28); g.addColorStop(0, 'rgba(255,255,255,.98)'); g.addColorStop(0.5, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.scale(1, 0.5); c.fillStyle = g; ell(c, 0, 0, R * 0.28, R * 0.28); c.fill(); c.restore(); ell(c, -R * 0.08, -R * 0.72, 2.4, 1.8, -0.1); c.fillStyle = 'rgba(255,255,255,.75)'; c.fill();
-  return v;
-})();
-const bubbleSm = (() => { const v = makeCanvas(32, 32), c = v.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(bubbleCv, 0, 0, 32, 32); return v; })();
-function drawBubble(c, x, y, r, a) { if (a <= 0.01 || r < 0.2) return; const o = c.globalAlpha, q = r * 1.14; c.globalAlpha = o * Math.min(1, a); c.drawImage(r * zoomOf(c) < 9 ? bubbleSm : bubbleCv, x - q, y - q, q * 2, q * 2); c.globalAlpha = o; }
+/* 물방울 : 물속 공기방울 사진 8장(0~2 둥근 것, 3~6 눌린 것, 7 작은 것)을 크기에 맞춰 쓴다 */
+function drawBubble(c, x, y, r, a, k, rot) {
+  if (a <= 0.01 || r < 0.2) return; const m = pickMip('bubbles', Math.max(r * 2.1 * zoomOf(c), 9) * 8); if (!m) return; const w = m.width / 8, q = r * 1.07, o = c.globalAlpha; c.globalAlpha = o * Math.min(1, a);
+  const put = () => c.drawImage(m, (k === undefined ? 7 : k) * w, 0, w, m.height, -q, -q, q * 2, q * 2); c.save(); c.translate(x, y); if (rot) c.rotate(rot); put(); if (r * zoomOf(c) < 7) put(); c.restore(); c.globalAlpha = o;
+}
 function drawPoop(c, x, y, s, time) {
   const g = c.createRadialGradient(x, y + 7 * s, 1, x, y + 7 * s, 20 * s); g.addColorStop(0, 'rgba(16,26,30,.42)'); g.addColorStop(1, 'rgba(16,26,30,0)'); c.fillStyle = g; c.fillRect(x - 20 * s, y, 40 * s, 15 * s); spr(c, 'poop', x, y, 33 * s);
   c.save(); c.lineCap = 'round'; for (let i = -1; i < 2; i++) { c.beginPath(); const o = time * 1.3 + i * 2; for (let k = 0; k < 9; k++) c.lineTo(x + (i * 8 + Math.sin(o + k * 0.55) * (1 + k * 0.35)) * s, y - (9 + k * 3) * s); c.lineWidth = 2.4 * s; c.strokeStyle = 'rgba(122,124,72,.13)'; c.stroke(); } c.restore();
@@ -153,34 +154,32 @@ function drawWorm(c, x, y, s, time, wig) { // 그림을 세로로 나눠 물결�
   for (let k = 0; k < n; k++) c.drawImage(i, i.width * k / n, 0, i.width / n, i.height, -w / 2 + w * k / n - 0.15, -h / 2 + Math.sin(time * 5 * wig + k * 0.55) * 2.3 * s * wig, w / n + 0.3, h); c.restore();
 }
 function drawShrimp(c, x, y, s, f, time, rot) { c.save(); c.translate(x, y); c.rotate((rot || 0) * Math.sign(f) + Math.sin(time * 4) * 0.05); sprTurn(c, 'shrimp', 0, Math.sin(time * 5) * 0.8 * s, 56 * s, f, 0); c.restore(); }
-function veilRibbons(c, x, y, rx, ry, time, a) { // 전복 안쪽 같은 무지갯빛 물결
-  c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; ['#8fd9d2', '#a9b6f2', '#e3b4dc', '#f2d3a8'].forEach((col, i) => { for (let b = 0; b < 3; b++) { c.beginPath(); for (let k = 0; k <= 30; k++) { const g = k / 30 * Math.PI * 1.25 + i * 1.57 + time * 0.16, w = 1 - b * 0.05 + 0.06 * Math.sin(g * 3 + time * 0.7 + i); c.lineTo(x + Math.cos(g) * rx * w, y + Math.sin(g) * ry * w); } c.lineWidth = [9, 4, 1.1][b]; c.globalAlpha = a * [0.1, 0.2, 0.6][b] * (0.7 + 0.3 * Math.sin(time * 0.9 + i * 2)); c.strokeStyle = col; c.stroke(); } }); c.restore();
+/* 오로라 : 물고기 떼. 타원 궤도를 돌며, 양 끝에서는 몸이 좁아 보인다 */
+function auraSchool(c, t, back) {
+  for (let i = 0; i < 16; i++) { const g = -t * (0.62 + (i % 3) * 0.05) - i * TAU / 16 + Math.sin(i * 7) * 0.2, z = Math.sin(g); if ((z < 0) !== back) continue; const s = Math.sin(g), x = Math.cos(g) * (100 + (i % 4) * 9), y = -4 + z * 24 + ((i * 37) % 11 - 5) * 7 + Math.sin(t * 1.7 + i) * 3; c.save(); c.globalAlpha *= back ? 0.8 : 1; c.translate(x, y); c.scale((s < 0 ? -1 : 1) * Math.max(0.28, Math.abs(s)), 1); sprFit(c, i % 3 ? 'silver' : 'golden', 0, 0, 24 + z * 4 + (i % 3) * 3); c.restore(); }
+}
+/* 오로라 : 밤바다 별빛. 푸른 빛이 꼬리를 끌며 돈다 */
+function auraPlankton(c, t, back) {
+  c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) for (let k = 13; k >= 0; k--) { const g = t * (0.7 + (i % 3) * 0.1) + i * TAU / 9 - k * 0.055, z = Math.sin(g); if ((z < 0) !== back) continue; const x = Math.cos(g) * (98 + (i % 3) * 10), y = -4 + z * (24 + (i % 3) * 7) + Math.sin(g * 2 + i) * 13, f = 1 - k / 14; if (k) glow(c, x, y, 2.2 + 4.5 * f, i % 3 ? '#58c8ff' : '#8ff0e0', 0.5 * f * f); else { glow(c, x, y, 13, '#5fc4ff', 0.6); c.save(); c.translate(x, y); c.rotate(t + i); sprFit(c, 'plankton', 0, 0, 15 + 2 * Math.sin(t * 4 + i * 2)); c.restore(); } } c.restore();
 }
 
 /* ---------- 상점 목록 (가격만 표시) ---------- */
 const SHOP = [
   { cat: 'treat', items: [{ id: 'mealworm', price: 1500 }] },
   { cat: 'doll', items: [['worm', 2000], ['duck', 2500], ['shrimp', 3000], ['turtle', 3500], ['salmon', 4000], ['catfish', 5000], ['penguin', 6500], ['otter', 8000], ['angler', 9000]].map(a => ({ id: a[0], price: a[1] })) },
-  { cat: 'hat', items: [['straw', 2500], ['hairbow', 3000], ['neckbow', 3500], ['gnome', 4500], ['santa', 6000], ['earring', 8000], ['crown', 15000]].map(a => ({ id: a[0], price: a[1] })) },
+  { cat: 'hat', items: [['straw', 2500], ['plum', 3000], ['neckbow', 3500], ['beanie', 4000], ['gnome', 4500], ['pith', 5500], ['santa', 6000], ['aviator', 8000], ['wizard', 10000], ['crown', 15000]].map(a => ({ id: a[0], price: a[1] })) },
   { cat: 'glasses', items: [['round', 3000], ['square', 4000], ['shades', 9000]].map(a => ({ id: a[0], price: a[1] })) },
-  { cat: 'aura', items: [['leaf', 8000], ['heart', 10000], ['gold', 12000], ['rainbow', 15000]].map(a => ({ id: a[0], price: a[1] })) }
+  { cat: 'aura', items: [['leaf', 8000], ['school', 10000], ['gold', 12000], ['plankton', 15000]].map(a => ({ id: a[0], price: a[1] })) }
 ];
 function drawIcon(c, cat, id, size) { // size × size 안에 중앙 정렬
   c.save(); c.imageSmoothingQuality = 'high'; c.translate(size / 2, size / 2); c.scale(size / 84, size / 84);
   if (cat === 'glasses') { c.scale(1.55, 1.55); c.translate(-0.3, 20.9); drawGlasses(c, id, 0); }
   else if (cat === 'aura') {
     const ring = (n, fn) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.3, r = 20 + (i % 3) * 6; fn(Math.cos(a) * r, Math.sin(a) * r, i, a); } };
-    glow(c, 0, 0, 42, { leaf: '#a8d8a0', heart: '#f0bcc8', gold: '#f0d490', rainbow: '#b8dcea' }[id], 0.45);
-    if (id === 'leaf') ring(8, (x, y, i, a) => drawLeaf(c, x, y, 1.2 + (i % 3) * 0.2, a + 1.3, 1)); if (id === 'heart') ring(7, (x, y, i, a) => drawPetal(c, x, y, 1.7 + (i % 3) * 0.5, a * 2, 1)); if (id === 'gold') ring(13, (x, y, i) => drawSpark(c, x, y, 3 + (i % 3) * 2, '#f0c866', 1)); if (id === 'rainbow') { veilRibbons(c, 0, 0, 37, 33, 0.5, 1); sprFit(c, 'abalone', 0, 0, 46); }
+    glow(c, 0, 0, 42, { leaf: '#a8d8a0', school: '#a9d4ee', gold: '#f0d490', plankton: '#5fb8ff' }[id], 0.45);
+    if (id === 'leaf') ring(8, (x, y, i, a) => drawLeaf(c, x, y, 1.2 + (i % 3) * 0.2, a + 1.3, 1)); if (id === 'school') [[-12, -19, 'silver', 1], [14, -5, 'golden', 1.15], [-15, 8, 'silver', 1.2], [11, 21, 'silver', 0.95]].forEach(q => sprFit(c, q[2], q[0], q[1], 40 * q[3])); if (id === 'gold') ring(13, (x, y, i) => drawSpark(c, x, y, 3 + (i % 3) * 2, '#f0c866', 1)); if (id === 'plankton') [[-17, -14, 27], [17, -5, 34], [-7, 18, 30]].forEach(q => { glow(c, q[0], q[1], q[2] * 0.7, '#5fc4ff', 0.6); sprFit(c, 'plankton', q[0], q[1], q[2]); });
   } else sprFit(c, id, 0, 0, 74);
   c.restore();
 }
-/* 달 : 거북이와 같은 따뜻한 물감색과 먹선을 입힌다 */
-let moonCv = null;
-function paintedMoon() {
-  if (moonCv || !IMG['i-moon']) return moonCv; const n = 256, v = makeCanvas(n, n), c = v.getContext('2d'), h = n / 2; c.imageSmoothingQuality = 'high'; c.drawImage(pickMip('i-moon', n / 2), 0, 0, n, n); c.globalCompositeOperation = 'source-atop';
-  c.globalAlpha = 0.34; c.fillStyle = '#ffe2a6'; c.fillRect(0, 0, n, n); c.globalAlpha = 0.55; c.globalCompositeOperation = 'overlay'; c.beginPath(); c.arc(h, h, h * 0.985, 0, TAU); c.fillStyle = '#fff0cf'; c.fill(); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 1;
-  const R = rng(77); for (let i = 0; i < 26; i++) { const x = R() * n, y = R() * n, r = 14 + R() * 38, g = c.createRadialGradient(x, y, r * 0.3, x, y, r), k = i % 3 ? '196,156,98' : '134,146,120'; g.addColorStop(0, `rgba(${k},.16)`); g.addColorStop(0.85, `rgba(${k},.3)`); g.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g; c.fillRect(0, 0, n, n); } // 번진 물감
-  c.lineCap = 'round'; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; c.beginPath(); c.arc(h, h, h * 0.972, a, a + 0.17); c.lineWidth = 1.4 + R() * 2.6; c.strokeStyle = `rgba(92,70,44,${0.35 + R() * 0.35})`; c.stroke(); } // 먹선
-  return moonCv = v;
-}
+/* 달 : 망원경 사진 같은 보름달 */
+function drawMoon(c, x, y, r, a) { const m = pickMip('i-moon', r * 2 * zoomOf(c)); if (!m || a <= 0.01) return; c.save(); c.globalAlpha *= a; c.imageSmoothingQuality = 'high'; c.drawImage(m, x - r, y - r, r * 2, r * 2); c.restore(); }

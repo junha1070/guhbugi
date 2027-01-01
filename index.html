@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#10211f">
 <title>Guhbugi</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='14' cy='18' rx='12' ry='9' fill='%235f8a3c'/%3E%3Ccircle cx='26' cy='15' r='5' fill='%239ccc62'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div id="stage">
@@ -52,15 +52,16 @@
       <button id="bWorm" class="round" data-a="worm" hidden><canvas width="96" height="96"></canvas><b id="wormN">0</b></button>
       <div id="boost" hidden></div>
 
-      <button id="bTest" data-t="test"></button>
+      <button id="bTest" hidden data-t="test"></button>
       <div id="testBox" hidden>
         <button data-d="day" data-t="tDay"></button>
         <button data-d="gold" data-t="tGold"></button>
         <button data-d="level" data-t="tLevel"></button>
+        <div class="pair"><button data-d="down" data-n="10" data-t="tDown10"></button><button data-d="down" data-n="100" data-t="tDown100"></button></div>
         <button data-d="weather"></button>
         <button data-d="night" data-t="tNight"></button>
-        <p data-t="tDrop"></p><div id="dropPick" class="pick"></div>
         <p data-t="tBolt"></p><div id="boltPick" class="pick"></div>
+        <button data-d="exit">관리자 화면으로</button>
         <button data-d="reset" data-t="tReset"></button>
       </div>
     </section>
@@ -91,12 +92,12 @@
   </g>
 </svg>
 
-<script src="js/config.js?v=2"></script>
-<script src="js/i18n.js?v=2"></script>
-<script src="js/audio.js?v=2"></script>
-<script src="js/art.js?v=2"></script>
-<script src="js/scene.js?v=2"></script>
-<script src="js/game.js?v=2"></script>
-<script src="js/account.js?v=2"></script>
+<script src="js/config.js?v=8"></script>
+<script src="js/i18n.js?v=8"></script>
+<script src="js/audio.js?v=8"></script>
+<script src="js/art.js?v=8"></script>
+<script src="js/scene.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
+<script src="js/account.js?v=8"></script>
 </body>
 </html>
