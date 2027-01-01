@@ -89,7 +89,7 @@ function envTarget() {
 }
 
 /* ================= 거북이 ================= */
-const T = { z: MIN_SIZE, x: 205, y: 470, vx: 0, vy: 0, f: 1, flip: 1, yaw: 1, calm: 0, tilt: 0, phase: 0, power: 0.3, rest: 0, look: 0, lookTo: 0, hide: 0, hideT: 0, mouth: 0, chew: 0, blink: 0, blinkT: 2, happy: 0, happyT: 0, mode: 'swim', t: 0, wx: 260, wy: 450, wT: 0, baskCd: 35, awake: 0, wary: 0, asleep: false, goal: null, foodT: 0, dist: 0 };
+const T = { z: MIN_SIZE, x: 205, y: 470, vx: 0, vy: 0, f: 1, flip: 1, yaw: 1, calm: 0, tilt: 0, phase: 0, power: 0.3, rest: 0, look: 0, lookTo: 0, hide: 0, hideT: 0, grip: 0, fold: 0, mouth: 0, chew: 0, blink: 0, blinkT: 2, happy: 0, happyT: 0, mode: 'swim', t: 0, wx: 260, wy: 450, wT: 0, baskCd: 35, awake: 0, wary: 0, asleep: false, goal: null, foodT: 0, dist: 0 };
 let playing = false, time = 0, pellets = [], worms = [], parts = [], rip = [], party = null, dolls = [], petCd = 0, bubCd = 0, tryOn = null;
 
 function bodyPt(lx, ly) { const c = Math.cos(T.tilt), s = Math.sin(T.tilt); return [T.x + T.flip * T.z * (c * lx - s * ly), T.y + T.z * (s * lx + c * ly)]; }
@@ -109,7 +109,9 @@ function swimTo(tx, ty, sp, dt, isMouth) {
   return d;
 }
 function lookAt(x, y) { T.lookTo = clamp(Math.atan2(y - (T.y + 2), (x - (T.x + T.f * 46 * T.z)) * T.f) + 0.25 - T.tilt, -0.55, 1.15); }
-const bez = k => { const a = (1 - k) * (1 - k), b = 2 * (1 - k) * k, c = k * k; return [a * 236 + b * 282 + c * 364, a * 338 + (b + c) * (257 - 27 * T.z)]; };
+// 바위에서 쉬는 자리 : 몸이 커져도 가슴이 바위 끝에 오게 해서 앞다리로 바위를 끌어안는다
+const restX = () => 309 + 58 * T.z, restY = () => 266 - 25 * T.z;
+const bez = k => { const a = (1 - k) * (1 - k), b = 2 * (1 - k) * k, c = k * k; return [a * 236 + b * 282 + c * restX(), a * 338 + (b + c) * restY()]; };
 
 function speedMul() { return (Date.now() < S.boostUntil ? 1.5 : 1) * (1 - stage() * 0.06); }
 function chompAt(x, y, col, n) { T.chew = 0.5; const cz = near1(0.35); for (let i = 0; i < n; i++) part('crumb', x, y, rand(-28, 28) * cz, rand(-25, 20) * cz, rand(0.4, 0.9), rand(1, 2.2) * cz, col); }
@@ -132,7 +134,7 @@ function updateTurtle(dt) {
     const k = clamp(T.t / 4.2, 0, 1); if (busy || sleepy()) { T.mode = 'dive'; T.t = (1 - k) * 1.5; } const q = bez(k); T.x = q[0]; T.y = q[1]; T.vx = 20; T.vy = 0; T.f = 1; T.tiltTo = -0.62 * Math.sin(Math.min(1, k * 1.15) * Math.PI); T.power = 0.75; T.phase += dt * 4.5;
     if (k >= 1) { T.mode = 'bask'; T.t = 0; T.stay = rand(22, 42); }
   } else if (T.mode === 'bask') {
-    rest = 1; T.vx = T.vy = 0; T.tiltTo = 0; T.x = 364; T.y = lerp(T.y, 257 - 27 * T.z, 0.1); if (T.t > 1.2) T.f = -1; if (T.hideT <= 0 && T.t > 2) T.lookTo = -0.12 + Math.sin(time * 0.5) * 0.14;
+    rest = 1; T.vx = T.vy = 0; T.tiltTo = 0; T.x = restX(); T.y = lerp(T.y, restY(), 0.1); if (T.t > 1.2) T.f = -1; if (T.hideT <= 0 && T.t > 2) T.lookTo = -0.12 + Math.sin(time * 0.5) * 0.14;
     if (T.t > T.stay || busy || sleepy() || party) { T.mode = 'dive'; T.t = 0; T.f = -1; }
   } else if (T.mode === 'dive') {
     const k = clamp(T.t / (busy ? 1 : 1.9), 0, 1), q = bez(1 - k); T.x = q[0]; T.y = q[1]; T.f = -1; T.vx = -60; T.vy = 50; T.tiltTo = 0.55 * Math.sin(k * Math.PI); T.power = 0.7; T.phase += dt * 6;
@@ -162,6 +164,7 @@ function updateTurtle(dt) {
   T.tilt = ease(T.tilt, T.tiltTo || 0, 5); T.rest = ease(T.rest, rest, 3); T.look = ease(T.look, T.hideT > 0 ? 0 : T.lookTo, 5); T.hide = ease(T.hide, T.hideT > 0 ? 1 : 0, T.hideT > 0 ? 15 : 3.5);
   const turning = T.flip !== T.f; T.calm = clamp(T.calm + (turning ? 7 : -2.5) * dt, 0, 1); T.yaw = Math.abs(T.flip);
   if (turning && T.calm > 0.75) { const n = T.flip + Math.sign(T.f - T.flip) * dt * (shrimp ? 4.6 : 1.9) * (0.7 + 0.5 * (1 - T.yaw)); T.flip = T.f > 0 ? Math.min(1, n) : Math.max(-1, n); }
+  const settled = !turning && T.yaw > 0.99; T.grip = ease(T.grip, T.mode === 'bask' && settled && T.f < 0 ? 1 : 0, 3.2); T.fold = ease(T.fold, rest && settled ? 1 : 0, 2.2); // 바위를 끌어안기 · 다리를 접고 앉기
   T.mouth = ease(T.mouth, T.chew > 0 ? 0.5 + 0.5 * Math.sin(T.chew * 32) : open, 16);
   T.happy = ease(T.happy, T.happyT > 0 && !(fierce && !party) ? 1 : 0, 9);
   T.blinkT -= dt; if (T.blinkT < 0) T.blinkT = rand(2.2, 5.5); const bl = T.blinkT < 0.17 ? 1 : 0;
@@ -402,6 +405,9 @@ function draw() {
   const fz = near1(0.42); pellets.forEach(p => { spr(c, 'pellet', p.x, p.y, p.r * fz * 2.1, p.p + p.y * 0.02); });
   worms.forEach(w => drawWorm(c, w.x, w.y, near1(0.45), time + w.p, 1));
   if (party) party.s.forEach(s => { if (s.mark) { glow(c, s.x, s.y, 40 + Math.sin(time * 4) * 3, '#ffe2a0', 0.55); ell(c, s.x, s.y, 27, 27); c.lineWidth = 0.9; c.strokeStyle = 'rgba(255,236,190,.75)'; c.stroke(); } drawShrimp(c, s.x, s.y, s.s * near1(0.5), s.fv, time + s.p, clamp((s.sy || 0) / 220, -0.35, 0.35)); });
+  if (T.mode === 'bask' || T.grip > 0.02 || T.fold > 0.3) { // 앉은 자리 그늘
+    const a = T.mode === 'bask' ? 1 : Math.max(T.grip, T.fold), z = T.z, y = T.y + 27 * z; c.save(); c.globalAlpha = a; c.translate(T.x + 2 * z, y); c.scale(1, 0.16); const g = c.createRadialGradient(0, 0, 4 * z, 0, 0, 74 * z); g.addColorStop(0, 'rgba(14,18,16,.62)'); g.addColorStop(0.6, 'rgba(14,18,16,.4)'); g.addColorStop(1, 'rgba(14,18,16,0)'); c.fillStyle = g; c.fillRect(-76 * z, -76 * z, 152 * z, 152 * z); c.restore();
+  }
   c.save(); c.translate(T.x, T.y); c.scale((T.flip < 0 ? -1 : 1) * T.z, T.z); c.rotate(T.tilt * T.yaw); T.stage = stage(); T.time = time; T.mood = isFierce() && !party ? 'fierce' : ''; T.hat = S.hat; T.glasses = S.glasses; const br = 1 + Math.sin(time * (T.asleep ? 1.1 : 1.8)) * 0.008; c.scale(1, br); drawTurtle(c, T); c.restore();
   auraAt(false); drawParts(c); Scene.drawFront(c, time, T);
 }

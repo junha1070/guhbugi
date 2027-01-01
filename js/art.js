@@ -20,7 +20,7 @@ function shade(c, pathFn, hi, mid, lo, x, y, r, line) { // scene.js 의 돌·달
 /* ================= 이미지 ================= */
 const IMG = {}, MIPS = {};
 const PART = { tail: [-63.81, -5.06, 23.29, 11.14], farleg: [49.63, -0.38, 48.87, 24.05], neck: [23.42, -31.27, 49.88, 41.52], head: [55.07, -37.22, 46.84, 40.26], jaw: [71.28, -12.91, 28.11, 15.45], body: [-50.64, -1.14, 115.46, 28.11], hind: [-72.29, 0.38, 45.83, 26.33], near: [4.68, -1.77, 47.6, 44.56], shell: [-56.46, -46.46, 112.42, 57.98] };
-const ART_READY = Promise.all([...Object.keys(PART).map(n => 't-' + n), 't-turn', 'bubbles', ...'worm duck shrimp turtle salmon catfish penguin otter angler'.split(' ').map(n => 'r-' + n), ...'worm duck shrimp turtle salmon catfish penguin otter angler santa straw gnome crown plum neckbow beanie wizard pith aviator moon bag coin mealworm poop pellet petal leaf silver golden plankton pswim pflip pswim2 pswim3 duckb duckl duckr'.split(' ').map(n => 'i-' + n)].map(n => new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = `assets/${n}.webp`; })));
+const ART_READY = Promise.all([...Object.keys(PART).map(n => 't-' + n), 't-turn', 'bubbles', ...'worm duck shrimp turtle salmon catfish penguin otter angler'.split(' ').map(n => 'r-' + n), ...'worm duck shrimp turtle salmon catfish penguin otter angler santa straw gnome crown plum neckbow beanie wizard pith aviator moon bag coin mealworm poop pellet petal leaf silver golden plankton pswim pflip pswim2 pswim3 duckb duckl duckr oswim oleg oswim2 oswim3'.split(' ').map(n => 'i-' + n)].map(n => new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = `assets/${n}.webp`; })));
 
 /* 굶은 단계(0~5)에 따라 빛이 바래고 주름이 잡힌 그림을 만든다 */
 function aged(n, st) {
@@ -60,17 +60,40 @@ function inHead(c, t) { const [n, h] = headAngles(t); c.translate(-47 * t.hide +
 function mouthLocal(t) { // 입끝 위치
   const [n, h] = headAngles(t), r = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)], a = r(99 - HP[0], -9 - HP[1], h), b = r(a[0] + HP[0] - NP[0], a[1] + HP[1] - NP[1], n); return [b[0] + NP[0] - 47 * t.hide, b[1] + NP[1] + 7 * t.hide];
 }
+/* 관절 굽히기 : 그림을 잘게 나눈 세모로 휘어, 어깨(p)에서 뻗은 팔다리가 팔꿈치·손목에서 접히게 한다.
+   a = 어깨에서 손끝으로 가는 방향, from~to = 굽는 구간(어깨부터의 거리), bend = 굽는 각도 */
+const LIMB = { near: { p: [32.5, 9.5], a: 2.33, from: 9, to: 27 }, farleg: { p: [63, 7], a: 0.33, from: 7, to: 24 }, hind: { p: [-41, 11], a: 2.85, from: 2, to: 18 } };
+function drawBent(c, im, q, l, bend) {
+  const ca = Math.cos(l.a), sa = Math.sin(l.a), X = q[0] - l.p[0], Y = q[1] - l.p[1], cs = [[X, Y], [X + q[2], Y], [X, Y + q[3]], [X + q[2], Y + q[3]]], us = cs.map(p => p[0] * ca + p[1] * sa), vs = cs.map(p => p[1] * ca - p[0] * sa), v0 = Math.min(...vs) - 1, v1 = Math.max(...vs) + 1, n = 9, N = [];
+  const put = (u, g, x, y) => { const d = l.a + g, px = -Math.sin(d), py = Math.cos(d); N.push([u, [x + px * v0, y + py * v0], [x + px * v1, y + py * v1]]); }, step = (l.to - l.from) / n;
+  const ua = Math.min(...us) - 1, ub = Math.max(...us) + 1; let x = l.from * ca, y = l.from * sa; put(ua, 0, ua * ca, ua * sa); put(l.from, 0, x, y);
+  for (let i = 1; i <= n; i++) { const g = bend * (i - 0.5) / n; x += Math.cos(l.a + g) * step; y += Math.sin(l.a + g) * step; put(l.from + step * i, bend * i / n, x, y); } put(ub, bend, x + Math.cos(l.a + bend) * (ub - l.to), y + Math.sin(l.a + bend) * (ub - l.to));
+  const S = (u, v) => [u * ca - v * sa, u * sa + v * ca], e = 0.9 / zoomOf(c);
+  const tri = (a, b, d, A, B, D) => { // 원본 세모 a,b,d → 놓일 자리 A,B,D
+    const x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = d[0] - a[0], y2 = d[1] - a[1], k = 1 / (x1 * y2 - x2 * y1), X1 = B[0] - A[0], Y1 = B[1] - A[1], X2 = D[0] - A[0], Y2 = D[1] - A[1], m = (X1 * y2 - X2 * y1) * k, o = (Y1 * y2 - Y2 * y1) * k, r = (X2 * x1 - X1 * x2) * k, s = (Y2 * x1 - Y1 * x2) * k, gx = (a[0] + b[0] + d[0]) / 3, gy = (a[1] + b[1] + d[1]) / 3;
+    c.save(); c.transform(m, o, r, s, A[0] - m * a[0] - r * a[1], A[1] - o * a[0] - s * a[1]); c.beginPath(); [a, b, d].forEach(p => { const w = Math.hypot(p[0] - gx, p[1] - gy) || 1, z = 1 + e * 2.2 / w; c.lineTo(gx + (p[0] - gx) * z, gy + (p[1] - gy) * z); }); c.closePath(); c.clip(); c.drawImage(im, X, Y, q[2], q[3]); c.restore();
+  };
+  for (let i = 0; i < N.length - 1; i++) { const P = N[i], Q = N[i + 1]; if (Q[0] - P[0] < 0.01) continue; const a = S(P[0], v0), b = S(Q[0], v0), d = S(P[0], v1), f = S(Q[0], v1); tri(a, b, d, P[1], Q[1], P[2]); tri(b, f, d, Q[1], Q[2], P[2]); }
+}
+/* 팔다리 자세 [돌리기, 굽히기, 앞으로 당기기]. fold = 앉아서 접은 정도, grip = 바위를 끌어안은 정도 */
+const POSE = { fold: { near: [-0.1, 0.55, 0], farleg: [0.1, 0.6, -5], hind: [-0.1, -0.45, 3] }, grip: { near: [-0.85, 0.75, 1], farleg: [0.62, 1.25, -7], hind: [-0.08, -0.4, 4] } };
+function limb(n, t, amp) {
+  const ph = t.phase, s = Math.sin, sw = { near: [s(ph) * 0.36, s(ph - 1.1) * 0.42], farleg: [-s(ph - 0.45) * 0.25, -s(ph - 1.5) * 0.4], hind: [s(ph + 1.7) * 0.2, s(ph + 0.6) * 0.35] }[n], g = t.grip || 0, f = (t.fold || 0) * (1 - g), br = s(t.time * 1.3) * 0.02 * (g + f);
+  return [0, 1, 2].map(i => (sw[i] || 0) * amp * (1 - g) * (1 - f) + POSE.fold[n][i] * f + POSE.grip[n][i] * g + (i < 2 ? br : 0));
+}
 function drawTurtle(c, t) {
   const yaw = t.yaw === undefined ? 1 : t.yaw, st = t.stage || 0, z = zoomOf(c);
   if (yaw < 0.985) { drawTurning(c, t, yaw, st, z); return; }
   const amp = lerp(0.3, 1, t.power) * (1 - t.rest) * (1 - (t.calm || 0)), ph = t.phase, hd = t.hide;
   const part = (n, a, px, py, k) => { const q = PART[n], i = pickMip('t-' + n, q[2] * z, st); if (!i) return; c.save(); c.translate(px, py); if (a) c.rotate(a); if (k) c.scale(k, k); c.drawImage(i, q[0] - px, q[1] - py, q[2], q[3]); c.restore(); };
-  const tuck = 1 - hd * 0.34;
-  part('tail', Math.sin(t.time * 1.5 + ph * 0.4) * 0.13 * (1 - t.rest * 0.7), -51, -2, tuck); part('farleg', -Math.sin(ph - 0.45) * 0.25 * amp, 63, 7, tuck);
+  const tuck = 1 - hd * 0.34, arm = n => { const [a, b, m] = limb(n, t, amp), l = LIMB[n]; if (Math.abs(b) < 0.02 && hd < 0.02) { c.save(); c.translate(m, 0); part(n, a, l.p[0], l.p[1], tuck); c.restore(); return; } const q = PART[n], i = pickMip('t-' + n, q[2] * z, st); if (!i) return; c.save(); c.translate(l.p[0] + m - (n === 'farleg' ? 24 * hd : 0), l.p[1]); c.rotate(a); c.scale(tuck, tuck); drawBent(c, i, q, l, b); c.restore(); };
+  part('tail', Math.sin(t.time * 1.5 + ph * 0.4) * 0.13 * (1 - t.rest * 0.7), -51, -2, tuck); arm('farleg');
   c.save(); c.translate(-44 * hd, 6 * hd); part('neck', headAngles(t)[0], NP[0], NP[1]); c.restore();
   if (t.hat && hd < 0.9) { c.save(); c.globalAlpha *= 1 - hd; inHead(c, t); drawWorn(c, t.hat, true); c.restore(); }
   c.save(); inHead(c, t); part('head', 0, 0, 0); drawMouth(c, t, part); drawLids(c, t); if (t.glasses) drawGlasses(c, t.glasses, 1); c.restore();
-  part('body', 0, 0, 0); part('hind', Math.sin(ph + 1.7) * 0.2 * amp, -41, 11, tuck); part('near', Math.sin(ph) * 0.36 * amp, 32.5, 9.5, tuck); part('shell', 0, 0, 0);
+  if (hd > 0.02) { c.save(); c.globalAlpha *= hd; ell(c, 40, -2, 12, 15, -0.2); c.fillStyle = '#39402c'; c.fill(); c.restore(); } // 머리를 넣었을 때 껍데기 안쪽
+  part('body', 0, 0, 0); const gr = t.grip || 0; if (gr > 0.02) { const g = c.createRadialGradient(24, 10, 1, 24, 12, 17); g.addColorStop(0, `rgba(52,56,32,${0.75 * gr})`); g.addColorStop(0.6, `rgba(52,56,32,${0.5 * gr})`); g.addColorStop(1, 'rgba(52,56,32,0)'); c.save(); c.beginPath(); c.rect(6, -2, 40, 27); c.clip(); c.fillStyle = g; c.fillRect(6, -6, 40, 31); c.restore(); } // 겨드랑이 그늘
+  arm('hind'); arm('near'); part('shell', 0, 0, 0);
   if (t.hat && hd < 0.9) { c.save(); c.globalAlpha *= 1 - hd; inHead(c, t); drawWorn(c, t.hat); c.restore(); }
 }
 function drawTurning(c, t, yaw, st, z) {

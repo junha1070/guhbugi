@@ -98,10 +98,10 @@ const MOVE = {
   /* 해달 : 수면에 누워 쉬다가 바닥까지 내려가 먹이를 찾고, 다시 올라와 누워서 먹는다 */
   otter(d, p, dt, act) {
     const s = petSize(d), top = Scene.waveY(d.x, time) + s * 0.03; d.t -= dt;
-    if (d.st === 'down') { d.fix = false; d.to = 0.15 + tiltOf(d, 1); if (steer(d, d.wx, 640, p.speed[1], dt, 2.2) < 16) go(d, 'forage', rand(3, 6)); return; }
-    if (d.st === 'forage') { d.to = 0.45 + Math.sin(time * 5) * 0.08; if (d.wx === undefined || Math.abs(d.wx - d.x) < 12) d.wx = clamp(d.x + rand(-60, 60), 30, 270); steer(d, d.wx, 642, 17, dt, 2); if (d.t <= 0) { go(d, 'up', 0); d.wx = clamp(d.x + rand(-50, 50), 34, 262); } return; }
-    if (d.st === 'up') { d.fix = d.y < SURF + 30; d.to = 0.15 + tiltOf(d, 1); steer(d, d.wx, top - 12, p.speed[1], dt, 2.2); if (d.y < top + 5) { go(d, 'float', rand(10, 20) / Math.max(0.5, act)); ripple(d.x); } return; }
-    d.fix = true; if (d.wx === undefined || Math.abs(d.wx - d.x) < 12) d.wx = rand(34, 262); steer(d, d.wx, top, p.speed[0] * 0.55, dt, 0.8); d.vy = 0; d.y = lerp(d.y, top, 1 - Math.exp(-dt * 6)); d.to = 0.3 + Math.sin(time * 1.2 + d.seed) * 0.05;
+    if (d.st === 'down') { d.fix = false; d.up = 0; d.to = tiltOf(d, 1); if (steer(d, d.wx, 640, p.speed[1], dt, 2.2) < 16) go(d, 'forage', rand(3, 6)); return; }
+    if (d.st === 'forage') { d.up = 0; d.to = 0.32 + Math.sin(time * 2.2) * 0.12; if (d.wx === undefined || Math.abs(d.wx - d.x) < 12) d.wx = clamp(d.x + rand(-60, 60), 30, 270); steer(d, d.wx, 642, 17, dt, 2); if (d.t <= 0) { go(d, 'up', 0); d.wx = clamp(d.x + rand(-50, 50), 34, 262); } return; }
+    if (d.st === 'up') { d.fix = d.y < SURF + 30; d.up = 0; d.to = tiltOf(d, 1); steer(d, d.wx, top - 12, p.speed[1], dt, 2.2); if (d.y < top + 5) { go(d, 'float', rand(10, 20) / Math.max(0.5, act)); ripple(d.x); } return; }
+    d.fix = true; d.up = 1; if (d.wx === undefined || Math.abs(d.wx - d.x) < 12) d.wx = rand(34, 262); steer(d, d.wx, top, p.speed[0] * 0.55, dt, 0.8); d.vy = 0; d.y = lerp(d.y, top, 1 - Math.exp(-dt * 6)); d.to = 0.3 + Math.sin(time * 1.2 + d.seed) * 0.09;
     if (d.t <= 0) { go(d, 'down', 0); d.wx = clamp(d.x + rand(-70, 70), 34, 262); ripple(d.x); }
   }
 };
@@ -112,7 +112,7 @@ function updateDolls(dt) {
   dolls.forEach(d => {
     const p = PETS[d.id]; MOVE[p.move](d, p, dt, night ? p.night : p.night > 1 ? 0.6 : 1); d.x += d.vx * dt; d.y += d.vy * dt;
     d.f = turnTo(d.f, d.face || 1, dt * (p.speed[0] > 50 ? 3 : 1.9)); d.rot = lerp(d.rot, d.to || 0, 1 - Math.exp(-dt * (d.fix ? 9 : 5)));
-    const v = Math.hypot(d.vx, d.vy); d.ph = (d.ph || d.seed) + dt * (d.id === 'penguin' ? (d.st === 'swim' || !d.st ? 3.5 + v * 0.045 : 11) : d.st === 'dive' ? 13 : d.st === 'dabble' ? 8 : 3.5 + v * 0.16); d.stand = lerp(d.stand || 0, d.up || 0, 1 - Math.exp(-dt * 12)); // 젓는 박자
+    const v = Math.hypot(d.vx, d.vy); d.ph = (d.ph || d.seed) + dt * (d.id === 'penguin' ? (d.st === 'swim' || !d.st ? 3.5 + v * 0.045 : 11) : d.st === 'dive' ? 13 : d.st === 'dabble' ? 8 : d.id === 'otter' ? 3 + v * 0.085 : 3.5 + v * 0.16); d.stand = lerp(d.stand || 0, d.up || 0, 1 - Math.exp(-dt * 12)); // 젓는 박자
     if (!d.fix) { if (d.y < SURF + 8) d.y += (SURF + 8 - d.y) * Math.min(1, dt * 5); d.y = Math.min(d.y, p.zone[1] + 8); if (d.y > SURF + 30 && Math.random() < dt * ({ penguin: 0.9, otter: 0.9, duck: 0.9, turtle: 0.25 }[d.id] || 0.06)) { const s = petSize(d); air(d.x + d.face * s * 0.35, d.y - s * 0.1, 0, 0, 5, rand(0.9, 2)); } } d.x = clamp(d.x, 16, W - 16);
   });
   // 헤엄치는 펫끼리 겹치면 살짝 비켜난다
@@ -137,11 +137,34 @@ function drawDuck(c, d, s) {
   const z = s / 300, a = Math.sin(d.ph || 0), leg = (n, x, y, r) => { c.save(); c.translate((x - 150) * z, (y - 123.5) * z); c.rotate(r * k); spr(c, n, (150 - x) * z, (123.5 - y) * z, s); c.restore(); };
   c.save(); c.globalAlpha *= Math.min(1, k * 2); c.scale(d.f < 0 ? -1 : 1, 1); c.rotate(d.rot * Math.abs(d.f)); leg('duckr', 160, 199, 0.5 - 0.7 * a); leg('duckl', 108, 190, 0.5 + 0.7 * a); spr(c, 'duckb', 0, 0, s); c.restore();
 }
+/* 그림을 세로로 잘게 나눠 물결치게 한다. wave(u) = 꼬리 끝(0)~코끝(1) 에서 위아래로 움직이는 폭 */
+function sprWave(c, n, w, a, wave) {
+  const i = pickMip('i-' + n, w * zoomOf(c)); if (!i || a <= 0.01) return; const h = w * i.height / i.width, N = 18, sw = i.width / N, dw = w / N; c.save(); c.globalAlpha *= a;
+  for (let k = 0; k < N; k++) { const y0 = wave(k / N), y1 = wave((k + 1) / N), x = -w / 2 + k * dw, e = k < N - 1 ? 0.35 / zoomOf(c) : 0; c.save(); c.transform(1, (y1 - y0) / dw, 0, 1, x, y0); c.drawImage(i, k * sw, 0, sw, i.height, 0, -h / 2, dw + e, h); c.restore(); } c.restore();
+}
+/* 해달 : 물속에서는 엎드려 몸과 꼬리를 물결치며 물갈퀴 뒷발로 차고, 수면에서는 누워 꼬리와 몸을 까딱인다 */
+function swimOtter(c, s, f, rot, ph) {
+  const k = Math.abs(f), L = s * 1.3, sm = (a, b) => { const t = clamp((k - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, side = sm(0.55, 0.85), front = 1 - sm(0.12, 0.42), mid = Math.min(1 - side, 1 - front);
+  const wv = u => L * (0.012 + 0.075 * Math.pow(1 - u, 1.6)) * Math.sin(ph - (1 - u) * 3.4);
+  c.save(); c.scale(f < 0 ? -1 : 1, 1); c.rotate(rot * k);
+  if (front > 0.01) spr(c, 'oswim3', 0, L * 0.025 * Math.sin(ph), L * 0.36, Math.sin(ph) * 0.05, front);
+  if (mid > 0.01) { c.save(); c.scale(0.75 + 0.3 * k, 1); sprWave(c, 'oswim2', L * 0.82, mid, wv); c.restore(); }
+  if (side > 0.01) {
+    c.save(); c.scale(0.7 + 0.3 * side, 1); const u = 0.27, y = wv(u), kick = o => 1.28 + 0.62 * Math.sin(ph - 2.6 + o), leg = (dx, dy, o, a) => { c.save(); c.translate((u - 0.5) * L + dx, y + dy); c.rotate(kick(o)); spr(c, 'oleg', 0, L * 0.1, L * 0.095, 0, a); c.restore(); };
+    leg(L * 0.03, L * 0.02, 0.7, side * 0.85); sprWave(c, 'oswim', L, side, wv); leg(0, L * 0.035, 0, side); c.restore();
+  }
+  c.restore();
+}
+function drawOtter(c, d, s) {
+  const u = d.stand || 0; if (u < 0.98) { c.save(); c.globalAlpha *= Math.min(1, (1 - u) * 1.6); swimOtter(c, s, d.f, d.rot, d.ph || 0); c.restore(); } if (u <= 0.02) return;
+  const k = clamp((Math.abs(d.f) - 0.84) / 0.16, 0, 1); c.save(); c.globalAlpha *= Math.min(1, u * 1.6); if (k < 1) { c.save(); c.globalAlpha *= Math.min(1, (1 - k) * 2); sprTurn(c, 'otter', 0, 0, s, d.f, d.rot); c.restore(); }
+  if (k > 0) { c.save(); c.scale(d.f < 0 ? -1 : 1, 1); c.rotate(d.rot * Math.abs(d.f)); const q = time * 2.6 + d.seed; sprWave(c, 'otter', s, Math.min(1, k * 2), v => s * k * (0.085 * Math.pow(Math.max(0, 1 - v * 1.7), 1.5) * Math.sin(q) + 0.012 * Math.sin(q - 1.5 + v * 2))); c.restore(); } c.restore();
+}
 function drawDolls(c) {
   dolls.forEach(d => {
     const s = petSize(d), m = PETS[d.id].move, w = Math.sin(time * (Math.abs(d.vx) > 40 ? 9 : 3.2) + d.seed), fish = d.id === 'salmon' || d.id === 'catfish' || d.id === 'angler';
     if (d.id === 'angler') { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, d.x + d.f * s * 0.42, d.y - s * 0.25, s * (0.75 + 0.08 * Math.sin(time * 2.3)), '#ffe7a0', 0.3 + 0.3 * Scene.env.night); c.restore(); }
-    const one = () => { c.save(); c.translate(d.x, d.y); if (d.id === 'penguin' || d.id === 'duck') { (d.id === 'duck' ? drawDuck : drawPenguin)(c, d, s); c.restore(); return; } if (m === 'crawl') c.scale(1 + 0.06 * Math.sin(time * 3) * (d.st === 'walk' ? 1 : 0.1), 1 - 0.05 * Math.sin(time * 3) * (d.st === 'walk' ? 1 : 0.1)); else if (fish) c.scale(1 + 0.025 * w, 1); sprTurn(c, d.id, 0, 0, s, d.f, d.rot + (d.fix ? 0 : 0.035 * w)); c.restore(); };
+    const one = () => { c.save(); c.translate(d.x, d.y); const own = { penguin: drawPenguin, duck: drawDuck, otter: drawOtter }[d.id]; if (own) { own(c, d, s); c.restore(); return; } if (m === 'crawl') c.scale(1 + 0.06 * Math.sin(time * 3) * (d.st === 'walk' ? 1 : 0.1), 1 - 0.05 * Math.sin(time * 3) * (d.st === 'walk' ? 1 : 0.1)); else if (fish) c.scale(1 + 0.025 * w, 1); sprTurn(c, d.id, 0, 0, s, d.f, d.rot + (d.fix ? 0 : 0.035 * w)); c.restore(); };
     if ((m === 'float' || m === 'otter') && d.y < SURF + s * 0.5) { const y = Scene.waveY(d.x, time) + 1; c.save(); c.beginPath(); c.rect(0, 0, W, y); c.clip(); one(); c.restore(); c.save(); c.beginPath(); c.rect(0, y, W, H); c.clip(); c.globalAlpha *= m === 'float' ? 0.85 : 0.62; one(); c.restore(); } else one(); // 물에 잠긴 쪽은 흐리게
   });
 }
