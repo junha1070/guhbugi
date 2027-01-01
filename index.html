@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#10211f">
+<title>Guhbugi</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='14' cy='18' rx='12' ry='9' fill='%235f8a3c'/%3E%3Ccircle cx='26' cy='15' r='5' fill='%239ccc62'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="ui">
+
+    <!-- 시작 화면 -->
+    <section id="title" class="screen">
+      <h1>Guhbugi</h1>
+      <p id="subtitle" data-t="title"></p>
+      <form id="nameForm" hidden>
+        <label for="nameIn" data-t="nameAsk"></label>
+        <input id="nameIn" type="text" maxlength="10" autocomplete="off" spellcheck="false">
+        <button class="btn" type="submit" data-t="ok"></button>
+      </form>
+      <p id="startMsg" data-t="start"></p>
+      <button id="toLogin" data-t="haveId" hidden></button>
+    </section>
+
+    <!-- 홈 -->
+    <section id="home" hidden>
+      <div id="card">
+        <div id="status" role="status"></div>
+        <div id="money"><b id="lv">Lv.1</b><span id="xp"><i></i></span><span class="gold"><img src="assets/i-coin.webp" alt=""><b id="gold">0</b></span></div>
+        <div class="gs">
+          <div class="g happy"><span data-t="happy"></span><em></em><u><i></i></u></div>
+          <div class="g water"><span data-t="water"></span><em></em><u><i></i></u></div>
+          <div class="g food"><span data-t="food"></span><em></em><u><i></i></u></div>
+        </div>
+      </div>
+      <nav id="side">
+        <button id="bShop" class="ic" data-a="shop"><svg><use href="#i-shirt"/></svg></button>
+        <button id="bAd" class="ic" data-a="ads"><svg><use href="#i-ad"/></svg></button>
+        <button id="bSet" class="ic" data-a="settings"><svg><use href="#i-gear"/></svg></button>
+      </nav>
+      <div id="partyBar" hidden><b id="partyT">15</b><span data-t="partyGo"></span></div>
+
+      <button id="bClean" class="round" data-a="clean"><svg><use href="#i-wave"/></svg></button>
+      <button id="bFeed" data-a="feed">
+        <svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle id="ring" cx="50" cy="50" r="44"/></svg>
+        <img class="bag" src="assets/i-bag.webp" alt="" draggable="false">
+      </button>
+      <button id="bWorm" class="round" data-a="worm" hidden><canvas width="96" height="96"></canvas><b id="wormN">0</b></button>
+      <div id="boost" hidden></div>
+
+      <button id="bTest" data-t="test"></button>
+      <div id="testBox" hidden>
+        <button data-d="day" data-t="tDay"></button>
+        <button data-d="gold" data-t="tGold"></button>
+        <button data-d="level" data-t="tLevel"></button>
+        <button data-d="weather"></button>
+        <button data-d="night" data-t="tNight"></button>
+        <p data-t="tDrop"></p><div id="dropPick" class="pick"></div>
+        <p data-t="tBolt"></p><div id="boltPick" class="pick"></div>
+        <button data-d="reset" data-t="tReset"></button>
+      </div>
+    </section>
+
+    <div id="toasts" aria-live="polite"></div>
+
+    <div id="veil" hidden>
+      <div id="modal" role="dialog" aria-modal="true">
+        <header><h2 id="mTitle"></h2><button id="mClose" data-a="close"><svg><use href="#i-x"/></svg></button></header>
+        <div id="mBody"></div>
+      </div>
+    </div>
+
+    <div id="adWait" hidden>
+      <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle id="adRing" cx="60" cy="60" r="52"/></svg>
+      <b id="adN">5</b><p data-t="adWait"></p><small data-t="adNote"></small>
+    </div>
+  </div>
+</div>
+
+<svg style="position:absolute;width:0;height:0;pointer-events:none" aria-hidden="true">
+  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <symbol id="i-shirt" viewBox="0 0 32 32"><path d="M16 11.500c0-1.700 2.700-1.900 2.700-4.200A2.700 2.700 0 0 0 13.300 7"/><path d="M16 11.500 28 20.200c1.100.9.500 2.800-.9 2.800H4.900c-1.400 0-2-1.900-.9-2.800z"/></symbol>
+  <symbol id="i-ad" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11.500"/><path d="M13.400 11.300v9.400l7.600-4.700z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 32 32"><path d="M5 10h13M24 10h3M5 22h3M14 22h13"/><circle cx="21" cy="10" r="3"/><circle cx="11" cy="22" r="3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 32 32"><path d="M16 4.500c4.600 5.900 7.600 9.800 7.600 14a7.600 7.600 0 0 1-15.200 0c0-4.200 3-8.100 7.600-14z"/><path d="M12.300 18.800c.2 2.200 1.600 3.500 3.500 3.800"/></symbol>
+  </g>
+</svg>
+
+<script src="js/config.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/game.js"></script>
+<script src="js/account.js"></script>
+</body>
+</html>
