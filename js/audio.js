@@ -125,8 +125,7 @@ const Sound = (() => {
     buy(t) { [1760, 2637].forEach((f, i) => { tone(f, t + i * 0.09, 0.9, 0.07, 'sine', pool); tone(f, t + i * 0.09, 0.35, 0.05, 'sine'); }); },
     tap(t) { blip(520, 700, 0.02, t, 0.13, 0.2, 0.1); },
     no(t) { tone(240, t, 0.12, 0.16, 'triangle'); tone(190, t + 0.11, 0.18, 0.16, 'triangle'); },
-    hide(t) { tone(420, t, 0.16, 0.2, 'triangle', null, 130); },
-    happy(t) { [880, 1174.7, 1480].forEach((f, i) => { tone(f, t + i * 0.1, 0.9, 0.05, 'sine', pool); tone(f, t + i * 0.1, 0.4, 0.05, 'sine'); }); }
+    hide(t) { tone(420, t, 0.16, 0.2, 'triangle', null, 130); }
   };
   function lowpass(f) { const b = ac.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.connect(sfxBus); return b; }
 

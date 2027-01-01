@@ -20,7 +20,7 @@ function shade(c, pathFn, hi, mid, lo, x, y, r, line) { // scene.js 의 돌·달
 /* ================= 이미지 ================= */
 const IMG = {}, MIPS = {};
 const PART = { tail: [-63.81, -5.06, 23.29, 11.14], farleg: [49.63, -0.38, 48.87, 24.05], neck: [23.42, -31.27, 49.88, 41.52], head: [55.07, -37.22, 46.84, 40.26], jaw: [71.28, -12.91, 28.11, 15.45], body: [-50.64, -1.14, 115.46, 28.11], hind: [-72.29, 0.38, 45.83, 26.33], near: [4.68, -1.77, 47.6, 44.56], shell: [-56.46, -46.46, 112.42, 57.98] };
-const ART_READY = Promise.all([...Object.keys(PART).map(n => 't-' + n), 't-turn', 'bubbles', ...'worm duck shrimp turtle salmon catfish penguin otter angler'.split(' ').map(n => 'r-' + n), ...'worm duck shrimp turtle salmon catfish penguin otter angler santa straw gnome crown plum neckbow beanie wizard pith aviator moon bag coin mealworm poop pellet petal leaf silver golden plankton'.split(' ').map(n => 'i-' + n)].map(n => new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = `assets/${n}.webp`; })));
+const ART_READY = Promise.all([...Object.keys(PART).map(n => 't-' + n), 't-turn', 'bubbles', ...'worm duck shrimp turtle salmon catfish penguin otter angler'.split(' ').map(n => 'r-' + n), ...'worm duck shrimp turtle salmon catfish penguin otter angler santa straw gnome crown plum neckbow beanie wizard pith aviator moon bag coin mealworm poop pellet petal leaf silver golden plankton pswim pflip pswim2 pswim3 duckb duckl duckr'.split(' ').map(n => 'i-' + n)].map(n => new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = `assets/${n}.webp`; })));
 
 /* 굶은 단계(0~5)에 따라 빛이 바래고 주름이 잡힌 그림을 만든다 */
 function aged(n, st) {

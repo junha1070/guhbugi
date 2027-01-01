@@ -90,8 +90,7 @@ function envTarget() {
 
 /* ================= 거북이 ================= */
 const T = { z: MIN_SIZE, x: 205, y: 470, vx: 0, vy: 0, f: 1, flip: 1, yaw: 1, calm: 0, tilt: 0, phase: 0, power: 0.3, rest: 0, look: 0, lookTo: 0, hide: 0, hideT: 0, mouth: 0, chew: 0, blink: 0, blinkT: 2, happy: 0, happyT: 0, mode: 'swim', t: 0, wx: 260, wy: 450, wT: 0, baskCd: 35, awake: 0, wary: 0, asleep: false, goal: null, foodT: 0, dist: 0 };
-let playing = false, time = 0, pellets = [], worms = [], parts = [], rip = [], party = null, trail = [], dolls = [], petCd = 0, bubCd = 0, tryOn = null;
-for (let i = 0; i < 150; i++) trail.push({ x: T.x - i * 4, y: T.y });
+let playing = false, time = 0, pellets = [], worms = [], parts = [], rip = [], party = null, dolls = [], petCd = 0, bubCd = 0, tryOn = null;
 
 function bodyPt(lx, ly) { const c = Math.cos(T.tilt), s = Math.sin(T.tilt); return [T.x + T.flip * T.z * (c * lx - s * ly), T.y + T.z * (s * lx + c * ly)]; }
 const mouthPt = () => { const m = mouthLocal(T); return bodyPt(m[0], m[1]); };
@@ -147,7 +146,7 @@ function updateTurtle(dt) {
       else { const d = swimTo(food.x, food.y, (isWorm ? 95 : 72) * mul * (fierce ? 0.5 : 1), dt, true); const md = Math.hypot(food.x - m[0], food.y - m[1]); if (md < 12 + 34 * T.z) open = 1; food.w = (food.w || 0) + (d < 12 ? dt : 0); if (md < 4 + 13 * T.z || (food.w > 1 && md < 60)) eatFood(food, isWorm); }
     } else if (T.goal) {
       const g = T.goal; g.t -= dt; const d = swimTo(g.x, g.y, (g.flee ? 135 : 62) * mul, dt, !g.flee); if (!g.flee) lookAt(g.x, g.y);
-      if (d < 12 || g.t <= 0) { if (!g.flee) { T.happyT = 1.3; hearts(2); } T.goal = null; T.wT = 0.5; }
+      if (d < 12 || g.t <= 0) { if (!g.flee) T.happyT = 1.3; T.goal = null; T.wT = 0.5; }
     } else if (sleepy()) {
       const d = swimTo(205, 664 - 30 * T.z, 30, dt); if (d < 16) { T.asleep = true; rest = 1; T.vx *= 0.9; T.lookTo = 0.3; if (Math.random() < dt * 0.55) { const h = bodyPt(92, -26); part('z', h[0], h[1], rand(2, 8), -17, 2.6, rand(11, 17) * near1(0.6), '#eef4ff'); } }
     } else {
@@ -158,7 +157,6 @@ function updateTurtle(dt) {
     T.x = clamp(T.x + T.vx * dt, 10 + 56 * T.z, W - 10 - 56 * T.z); T.y = clamp(T.y + T.vy * dt, SURF + 8 + 30 * T.z, 666 - 30 * T.z);
     const sp = Math.hypot(T.vx, T.vy); T.power = lerp(T.power, clamp(sp / 75, 0.22, 1), dt * 3); T.phase += dt * (1.5 + Math.min(11, sp * 0.06) * (1 + T.power * 0.4)) * (T.asleep ? 0 : 1);
     T.tiltTo = clamp(T.vy / (Math.abs(T.vx) + 45), -0.55, 0.5) * 0.8 + (T.asleep ? 0 : Math.sin(time * 1.1) * 0.03);
-    if (T.happyT > 0) T.tiltTo += Math.sin(time * 11) * 0.11 * Math.min(1, T.happyT);
   }
   const ease = (a, b, r) => lerp(a, b, 1 - Math.exp(-dt * r));
   T.tilt = ease(T.tilt, T.tiltTo || 0, 5); T.rest = ease(T.rest, rest, 3); T.look = ease(T.look, T.hideT > 0 ? 0 : T.lookTo, 5); T.hide = ease(T.hide, T.hideT > 0 ? 1 : 0, T.hideT > 0 ? 15 : 3.5);
@@ -168,8 +166,7 @@ function updateTurtle(dt) {
   T.happy = ease(T.happy, T.happyT > 0 && !(fierce && !party) ? 1 : 0, 9);
   T.blinkT -= dt; if (T.blinkT < 0) T.blinkT = rand(2.2, 5.5); const bl = T.blinkT < 0.17 ? 1 : 0;
   T.blink = ease(T.blink, T.asleep ? 1 : Math.max(bl, T.mode === 'bask' && T.t > 9 && T.t % 12 > 6 ? 1 : 0, isNight() ? 0.25 : 0), T.asleep ? 3 : 28);
-  // 인형이 따라올 궤적
-  const head = trail[0], mv = Math.hypot(T.x - head.x, T.y - head.y); if (mv > 1 + 2 * T.z) { trail.unshift({ x: T.x, y: T.y }); trail.length = Math.min(trail.length, 260); T.dist += mv; }
+  T.dist += Math.hypot(T.vx, T.vy) * dt; // 금빛 가루가 떨어지는 간격
   if (Math.random() < dt * 0.22 && T.y > SURF + 30) { part('bubble', m[0], m[1] - 3, rand(-4, 4), -32, 5, rand(1.6, 3.4) * near1(0.45)); }
   const aura = S.aura, az = near1(0.45);
   while (T.dist > 9) { T.dist -= 9; const p = bodyPt(rand(-62, 45), rand(-18, 26)); if (aura === 'gold') { part('spark', p[0], p[1], rand(-7, 7), rand(14, 32), 2, rand(2, 5) * az, pick(['#f0d08a', '#fbe9bd', '#dcae55'])); part('dust', p[0] + rand(-9, 9), p[1], rand(-5, 5), rand(12, 30), 1.8, rand(0.8, 1.8), '#ffe37a'); } }
@@ -187,7 +184,7 @@ let vents = [];
 function updateVents(dt) {
   vents.forEach(v => { if (v.wait > 0) { v.wait -= dt; return; } v.left -= dt; v.t -= dt; if (v.t <= 0) { v.t = rand(0.03, 0.13) * (1 + Math.max(0, 1 - v.left)); const big = Math.random() < 0.12; air(v.x + rand(-5, 5), v.y, rand(-9, 9), -20, 9, big ? rand(4.5, 7.5) : rand(0.9, 3.2)); } }); vents = vents.filter(v => v.left > 0);
 }
-function splash(x, n) { for (let i = 0; i < n; i++) part('drop', x + rand(-22, 22), SURF - 2, rand(-50, 50), rand(-130, -50), 0.9, rand(1.4, 3)); rip.push({ x, y: SURF + 4, r: 4, life: 1, flat: true }); Sound.play('bubble'); }
+function splash(x, n, quiet) { for (let i = 0; i < n; i++) part('drop', x + rand(-22, 22), SURF - 2, rand(-50, 50), rand(-130, -50), 0.9, rand(1.4, 3)); rip.push({ x, y: SURF + 4, r: 4, life: 1, flat: true }); if (!quiet) Sound.play('bubble'); }
 
 function eatFood(f, isWorm) {
   if (isWorm) { worms.splice(worms.indexOf(f), 1); fed(20); mood(40); S.boostUntil = Date.now() + 60000; T.happyT = 2.4; hearts(9); chompAt(f.x, f.y, '#e0a04a', 9); Sound.play('worm'); toast(tr('boost')); save(); return; }
@@ -219,12 +216,12 @@ $('cv').addEventListener('pointerdown', e => {
   if (!playing) return; e.preventDefault(); $('testBox').hidden = true; const { x, y } = toLocal(e), fierce = isFierce();
   if (party) { const s = party.s.filter(a => !a.mark).map(a => ({ a, d: Math.hypot(a.x - x, a.y - y) })).sort((a, b) => a.d - b.d)[0]; if (s && s.d < 46) { if (party.q.length >= MAX_MARK) { const o = party.q.shift(); o.mark = false; o.caught = 0; } s.a.mark = true; party.q.push(s.a); bloom(s.a.x, s.a.y, 0.5); Sound.play('tap'); return; } }
   const poop = S.poops.find(p => Math.hypot(p.x - x, p.a - 4 - y) < 27);
-  if (poop) { S.poops.splice(S.poops.indexOf(poop), 1); S.water = Math.min(100, S.water + 8); mood(5); T.happyT = 2; wake(); hearts(5); for (let i = 0; i < 9; i++) part(i % 2 ? 'spark' : 'bubble', poop.x + rand(-9, 9), poop.a - 5, rand(-45, 45), rand(-70, -15), 0.9, rand(3, 6), '#e8f6d8'); Sound.play('clean'); save(); return; }
+  if (poop) { S.poops.splice(S.poops.indexOf(poop), 1); S.water = Math.min(100, S.water + 8); mood(5); T.happyT = 2; wake(); for (let i = 0; i < 9; i++) part(i % 2 ? 'spark' : 'bubble', poop.x + rand(-9, 9), poop.a - 5, rand(-45, 45), rand(-70, -15), 0.9, rand(3, 6), '#e8f6d8'); Sound.play('clean'); save(); return; }
   const dx = (x - T.x) * Math.sign(T.flip || 1), dy = y - T.y;
   const pad = 24 * (1 - T.z), z = T.z; // 새끼일 때도 손가락으로 누를 수 있게 여유를 둔다
   if (dx > -68 * z - pad && dx < 110 * z + pad && dy > -52 * z - pad && dy < 42 * z + pad) { // 거북이 몸 터치
     wake(); if (fierce && !party) { T.hideT = 2.8; T.goal = null; Sound.play('hide'); part('bubble', x, y, 0, -40, 2, 4); }
-    else { T.happyT = 1.6; hearts(petCd <= 0 ? 5 : 2); Sound.play('happy'); if (petCd <= 0) { petCd = 6; mood(1); } } return;
+    else { T.happyT = 1.6; if (petCd <= 0) { petCd = 6; mood(1); } } return;
   }
   if (y < SURF - 4) return;
   bloom(x, y, 1); Sound.play('bubble'); wake();
@@ -373,14 +370,6 @@ function resize() {
 let rsT; addEventListener('resize', () => { if (document.activeElement && document.activeElement.tagName === 'INPUT' && innerWidth < 600) return; clearTimeout(rsT); rsT = setTimeout(resize, 80); });
 document.addEventListener('focusout', () => { clearTimeout(rsT); rsT = setTimeout(resize, 300); });
 
-function syncDolls() { dolls = S.dolls.map(id => dolls.find(d => d.id === id) || { id, x: T.x - T.f * 90, y: T.y, f: 1 }); }
-const dollSize = () => Math.max(12, 40 * T.z); // 거북이의 약 1/5, 단 알아볼 수 있는 최소 크기 유지
-function updateDolls(dt) {
-  const ds = dollSize(); let acc = 0, j = 1; dolls.forEach((d, i) => { const want = 74 * T.z + ds * (0.7 + i * 0.95); while (j < trail.length - 1 && acc < want) { acc += Math.hypot(trail[j].x - trail[j - 1].x, trail[j].y - trail[j - 1].y); j++; } const p = trail[Math.min(j, trail.length - 1)], tx = clamp(p.x, 18, W - 18), ty = Math.max(SURF + 13, p.y + 6 * T.z + Math.sin(time * 2.1 - i * 0.9) * (2 + 5 * T.z)), k = 1 - Math.exp(-dt * (3.4 - i * 0.2) * (0.35 + 0.65 * Math.abs(d.f))), nx = lerp(d.x, tx, k), ny = lerp(d.y, ty, k), e = 1 - Math.exp(-dt * 5); if (dt > 0) { d.vx = lerp(d.vx || 0, (nx - d.x) / dt, e); d.vy = lerp(d.vy || 0, (ny - d.y) / dt, e); } if (Math.abs(d.vx) > 4 + 5 * T.z) d.face = Math.sign(d.vx); d.f = turnTo(d.f, d.face || 1, dt * 2); d.x = nx; d.y = ny; }); // 돌아설 때는 잠시 느려지고, 몸을 다 돌린 뒤 다시 따라간다
-  // 서로 겹치지 않게 밀어내기
-  for (let a = 0; a < dolls.length; a++) for (let b = a + 1; b < dolls.length; b++) { const p = dolls[a], q = dolls[b]; let dx = q.x - p.x, dy = q.y - p.y; if (Math.abs(dx) + Math.abs(dy) < 0.5) { dx = Math.cos(b * 2); dy = Math.sin(b * 2); } const l = Math.hypot(dx, dy); if (l < ds * 0.9) { const m = (ds * 0.9 - l) * Math.min(1, dt * 7) * 0.5 / l; p.x -= dx * m; p.y -= dy * m; q.x += dx * m; q.y += dy * m; } }
-  dolls.forEach(d => { d.x = clamp(d.x, 18, W - 18); d.y = Math.max(SURF + 11, d.y); });
-}
 function drawAura(c, id, x, y, a, back) {
   if (!id) return; c.save();
   if (back) { const col = { leaf: '150,205,150', school: '170,214,236', gold: '236,204,130', plankton: '96,176,255' }[id]; c.translate(x, y); c.scale(1.35, 0.85); const r = 88 + Math.sin(time * 1.5) * 5, g = c.createRadialGradient(0, 0, 18, 0, 0, r); g.addColorStop(0, `rgba(${col},${0.24 * a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); }
@@ -409,7 +398,7 @@ function draw() {
   S.poops.forEach(p => drawPoop(c, p.x, p.a, near1(0.55), time + p.x));
   rip.forEach(r => { if (r.r <= 0) return; const q = r.flat ? 0.25 : 1, f = Math.pow(r.life, 1.6); [[7, 0.06], [3, 0.12], [0.8, 0.34]].forEach(l => { ell(c, r.x, r.y, r.r, r.r * q); c.lineWidth = l[0]; c.strokeStyle = `rgba(214,244,255,${f * l[1]})`; c.stroke(); }); });
   const auraAt = back => { const z = near1(0.2); c.save(); c.translate(T.x, T.y); c.scale(z, z); drawAura(c, S.aura, 0, 0, 1, back); c.restore(); }; auraAt(true);
-  dolls.forEach((d, i) => { sprTurn(c, d.id, d.x, d.y, dollSize(), d.f, clamp((d.vy || 0) / (Math.abs(d.vx || 0) + 45), -0.5, 0.5) * 0.7 + Math.sin(time * 1.9 - i) * 0.06); });
+  drawDolls(c);
   const fz = near1(0.42); pellets.forEach(p => { spr(c, 'pellet', p.x, p.y, p.r * fz * 2.1, p.p + p.y * 0.02); });
   worms.forEach(w => drawWorm(c, w.x, w.y, near1(0.45), time + w.p, 1));
   if (party) party.s.forEach(s => { if (s.mark) { glow(c, s.x, s.y, 40 + Math.sin(time * 4) * 3, '#ffe2a0', 0.55); ell(c, s.x, s.y, 27, 27); c.lineWidth = 0.9; c.strokeStyle = 'rgba(255,236,190,.75)'; c.stroke(); } drawShrimp(c, s.x, s.y, s.s * near1(0.5), s.fv, time + s.p, clamp((s.sy || 0) / 220, -0.35, 0.35)); });
