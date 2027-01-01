@@ -30,7 +30,9 @@ const MAX_LV = 999, MIN_SIZE = 0.09;
 // 레벨은 먹이·파티·터치와 무관하게 오직 키운 시간(접속하지 않은 시간 포함)으로만 오른다.
 // 730일 ÷ 998단계 = 약 17.6시간마다 1레벨
 const LV_HOURS = 730 * 24 / (MAX_LV - 1);
-const sizeOf = () => lerp(MIN_SIZE, 1, clamp(S.age / LV_HOURS / (MAX_LV - 1), 0, 1));
+// 크기는 초반에 빨리 자라고 갈수록 천천히 자란다 (Lv.30 이 예전의 Lv.250 크기). 레벨이 오르는 시간은 늘 같다
+const GROW = 62.5;
+const sizeOf = () => lerp(MIN_SIZE, 1, Math.log(1 + GROW * clamp(S.age / LV_HOURS / (MAX_LV - 1), 0, 1)) / Math.log(1 + GROW));
 const near1 = (min) => lerp(min, 1, (T.z - MIN_SIZE) / (1 - MIN_SIZE)); // 먹이·소품은 거북이보다 완만하게 줄인다
 const isFierce = () => S.fierce > 33;
 const stage = () => clamp(Math.ceil(S.wr - 0.001), 0, 5);
